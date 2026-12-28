@@ -38,6 +38,24 @@ export function levelNote(ctx, name) {
   return null;
 }
 
+/** AquaCrop: warning when yields are too close to zero to tell from a crop failure. The emulator always
+ * returns a yield and dates, also for seasons in which the crop would not emerge; below its own error
+ * (validation RMSE) the yield is not distinguishable from zero. `rows`: rainfed or irrigated seasons;
+ * `minShare`: smallest share of seasons that raises the warning. */
+export function failureNote(emu, rows, minShare = 0.1) {
+  if (emu.family !== 'aquacrop') return null;
+  const m = emu.meta[emu.keys.yield], limit = m.rmse * m.scale;
+  const y = rows.map((r) => r.outputs[emu.keys.yield] * m.scale).filter(Number.isFinite);
+  const low = y.filter((v) => v < limit).length;
+  if (!low || low / y.length < minShare) return null;
+  const lim = `${fmt(limit, 2)} ${m.unit}`;
+  return h('p.note.warn', y.length === 1
+    ? t(`Possible crop failure: the yield is below the error of the AquaCrop emulator (${lim}), so it cannot be told from zero. The emulator does not identify seasons in which the crop would not emerge or would be lost; disregard the dates of this season.`,
+      `Possível perda total: a produtividade está abaixo do erro do emulador do AquaCrop (${lim}) e não se distingue de zero. O emulador não identifica safras em que a cultura não emergiria ou seria perdida; desconsidere as datas desta safra.`)
+    : t(`Possible crop failure in ${low} of ${y.length} seasons (${fmt(100 * low / y.length, 0)} %): their yield is below the error of the AquaCrop emulator (${lim}), so it cannot be told from zero. The emulator does not identify seasons in which the crop would not emerge or would be lost; disregard their dates.`,
+      `Possível perda total em ${low} de ${y.length} safras (${fmt(100 * low / y.length, 0)} %): a produtividade delas está abaixo do erro do emulador do AquaCrop (${lim}) e não se distingue de zero. O emulador não identifica safras em que a cultura não emergiria ou seria perdida; desconsidere as datas delas.`));
+}
+
 /** Domain flags of a set of predicted seasons. */
 export function domainSummary(rows) {
   const out = rows.filter((r) => r.outOfDomain?.length), rare = rows.filter((r) => !r.outOfDomain?.length && r.rare?.length), bad = rows.filter((r) => !r.ok);
@@ -46,7 +64,7 @@ export function domainSummary(rows) {
   if (bad.length) items.push(h('li.err', t(`${bad.length} season(s) not computed: ${bad[0].reason}.`, `${bad.length} safra(s) sem cálculo: ${bad[0].reason}.`)));
   if (out.length) {
     const names = [...new Set(out.flatMap((r) => r.outOfDomain))];
-    items.push(h('li.err', t(`${out.length} season(s) with inputs outside the training domain (${list(names)}): extrapolation, marked in the charts.`, `${out.length} safra(s) com entradas fora do domínio de treino (${list(names)}): extrapolação, marcadas nos gráficos.`)));
+    items.push(h('li.err', t(`${out.length} season(s) with inputs outside the training domain (${list(names)}): extrapolation, do not base conclusions on them.`, `${out.length} safra(s) com entradas fora do domínio de treino (${list(names)}): extrapolação, não tire conclusões delas.`)));
   }
   if (rare.length) {
     const names = [...new Set(rare.flatMap((r) => r.rare))];

@@ -8,7 +8,7 @@ import { fetchOpenMeteo, fetchSeasonal, PAST_DAYS } from '../../engine/openmeteo
 import { combine, fillGaps, SRC } from '../../engine/weather.js';
 import { t } from '../../i18n.js';
 import { C, draw, figure, Plot } from '../charts.js';
-import { domainSummary, exporter, grid, header, table as dataTable } from '../common.js';
+import { domainSummary, exporter, failureNote, grid, header, table as dataTable } from '../common.js';
 import { auto, fmt, h, mean } from '../dom.js';
 
 const asDate = (day) => new Date(day * 864e5);
@@ -80,7 +80,7 @@ export const monitorTab = {
     });
     const traj = all.filter((d) => !d.seasonal), seas = all.find((d) => d.seasonal) ?? null;
     const first = traj[0], last = traj.at(-1);
-    const useSeasonal = !!seas && (st.mode ?? 'seasonal') === 'seasonal', cur = useSeasonal ? seas : last;
+    const useSeasonal = !!seas && (st.mode ?? 'past') === 'seasonal', cur = useSeasonal ? seas : last;
     const SEAS = t('Past years adjusted by the ECMWF seasonal forecast', 'Anos passados ajustados pela previsão sazonal do ECMWF');
     const finished = known >= sowing + n || observedEnd >= sowing + Math.round(mean(last.rainfed.map((r) => r.outputs[k.maturity])));
     const flo = mean(cur.rainfed.map((r) => r.outputs[k.flowering])), mat = mean(cur.rainfed.map((r) => r.outputs[k.maturity]));
@@ -106,13 +106,16 @@ export const monitorTab = {
       [t('most_similar_year', 'ano_mais_parecido')]: best?.year ?? '', [`${t('rainfed', 'sequeiro')}_${t('most_similar_year', 'ano_mais_parecido')}`]: bestOf(d)?.rf ?? NaN,
       [t('rest_of_cycle', 'resto_do_ciclo')]: d.seasonal ? t('past years + ECMWF seasonal', 'anos passados + sazonal ECMWF') : t('past years', 'anos passados'), [t('unit', 'unidade')]: my.unit }));
     const modeSelect = seas ? h('label.inline', h('span', t('Rest of the cycle', 'Resto do ciclo')), h('select', { onchange: (e) => { st.mode = e.target.value; ctx.redraw(); } },
-      h('option', { value: 'seasonal', selected: useSeasonal }, t('Seasonal forecast (ECMWF)', 'Previsão sazonal (ECMWF)')),
-      h('option', { value: 'past', selected: !useSeasonal }, t('Past years only', 'Só anos passados')))) : null;
+      h('option', { value: 'past', selected: !useSeasonal }, t('Past years', 'Anos passados')),
+      h('option', { value: 'seasonal', selected: useSeasonal }, t('Seasonal forecast (ECMWF), not evaluated', 'Previsão sazonal (ECMWF), não avaliada')))) : null;
     el.append(header(t(`Season sown on ${fullDate(sowing)}`, `Safra semeada em ${fullDate(sowing)}`),
       t(`Weather observed until ${fullDate(observedEnd)}${forecastEnd ? `, forecast until ${fullDate(forecastEnd)}` : ''}; the rest of the cycle comes from each of ${analogs.length} past years (${analogs[0].year}–${analogs.at(-1).year})${useSeasonal ? ', shifted month by month to the ECMWF seasonal forecast' : ''}. Soil and cultivar stay fixed; only the weather changes between scenarios.${best ? ` The most similar year so far is ${best.year}: of all past years, its weather from 30 days before sowing to ${fullDate(observedEnd)} (weekly rain, rain accumulated and temperature) was the closest to this season's.` : ''}`,
         `Clima observado até ${fullDate(observedEnd)}${forecastEnd ? `, previsão até ${fullDate(forecastEnd)}` : ''}; o resto do ciclo vem de cada um de ${analogs.length} anos passados (${analogs[0].year}–${analogs.at(-1).year})${useSeasonal ? ', deslocados mês a mês para a previsão sazonal do ECMWF' : ''}. Solo e cultivar ficam fixos; só o clima muda entre os cenários.${best ? ` O ano mais parecido até agora é ${best.year}: entre todos os anos passados, foi o de clima mais próximo ao desta safra de 30 dias antes da semeadura até ${fullDate(observedEnd)} (chuva semanal, chuva acumulada e temperatura).` : ''}`),
       [h('label.inline', h('span', t('Sowing', 'Semeadura')), input), reset, modeSelect],
       exporter(`${t('monitoring', 'monitoramento')}_${isoDate(sowing)}_${emu.card.name}.csv`, exportRows)));
+    if (useSeasonal) el.append(h('p.note.warn', t('The seasonal-forecast mode was not evaluated: the tests on past seasons used only the past years as they were. Take it as an exploration and compare it with “Past years”.', 'O modo com previsão sazonal não foi avaliado: os testes com safras passadas usaram só os anos passados como foram. Use-o como exploração e compare com “Anos passados”.')));
+    if (emu.family === 'aquacrop') el.append(h('p.note', t(`Monitoring with AquaCrop is indicative: its yield has the acceptance level “caution” (emulator error ${fmt(sigma, 2)} ${my.unit}). Follow the trend and the range, and compare with DSSAT.`, `O monitoramento com o AquaCrop é indicativo: a produtividade tem nível de aceitação “com cautela” (erro do emulador ${fmt(sigma, 2)} ${my.unit}). Acompanhe a tendência e a faixa, e compare com o DSSAT.`)));
+    const failure = failureNote(emu, cur.rainfed); if (failure) el.append(failure);
     if (seasonalError) el.append(h('p.note.warn', t(`Seasonal forecast unavailable (${seasonalError}): the rest of the cycle uses the past years only.`, `Previsão sazonal indisponível (${seasonalError}): o resto do ciclo usa só os anos passados.`)));
     if (error) el.append(h('p.note.warn', t(`Open-Meteo unavailable (${error}): monitoring with the NASA POWER days only.`, `Open-Meteo indisponível (${error}): monitoramento só com os dias da NASA POWER.`)));
 
@@ -133,9 +136,9 @@ export const monitorTab = {
     // 1. expected yield along the season
     const obs = traj.filter((d) => !d.forecast), fc = traj.filter((d, i) => d.forecast || (traj[i + 1]?.forecast));
     const f1 = figure(t('Expected yield along the season', 'Produtividade esperada ao longo da safra'),
-      t('Each point re-runs the season with the weather known on that date and each past year for the rest. The band holds 80 % of the scenarios and narrows as the season advances; the red area is the yield gap (no water stress − rainfed). Dashed: with the forecast. After today, the projection: each past year in turn is taken as the weather to come, and the expected yield is re-computed every 2 weeks along it (light band: 80 % of these paths; at maturity, the final yields).',
-        'Cada ponto refaz a safra com o clima conhecido naquela data e cada ano passado para o resto. A faixa contém 80 % dos cenários e estreita conforme a safra avança; a área vermelha é o yield gap (sem estresse hídrico − sequeiro). Tracejado: com a previsão. Depois de hoje, a projeção: cada ano passado, um de cada vez, é tomado como o clima que vai acontecer, e a produtividade esperada é recalculada a cada 2 semanas ao longo dele (faixa clara: 80 % desses caminhos; na maturidade, as produtividades finais).'),
-      { wide: true, legend: [[`${RF} (${t('median', 'mediana')})`, C.blue], [t('80 % of the scenarios', '80 % dos cenários'), C.blue, 'band'], [NS, C.gray, 'dash'], [t('Yield gap', 'Yield gap'), C.red, 'band'],
+      t('Each point re-runs the season with the weather known on that date and each past year for the rest. The band is the 80 % range: the scenarios widened by the emulator error. It narrows as the season advances, but not below that error; the red area is the yield gap (no water stress − rainfed). Dashed: with the forecast. After today, the projection: each past year in turn is taken as the weather to come, and the expected yield is re-computed every 2 weeks along it (light band: 80 % of these paths; at maturity, the final yields with the emulator error).',
+        'Cada ponto refaz a safra com o clima conhecido naquela data e cada ano passado para o resto. A faixa é a de 80 %: os cenários ampliados pelo erro do emulador. Ela estreita conforme a safra avança, mas não abaixo desse erro; a área vermelha é o yield gap (sem estresse hídrico − sequeiro). Tracejado: com a previsão. Depois de hoje, a projeção: cada ano passado, um de cada vez, é tomado como o clima que vai acontecer, e a produtividade esperada é recalculada a cada 2 semanas ao longo dele (faixa clara: 80 % desses caminhos; na maturidade, as produtividades finais com o erro do emulador).'),
+      { wide: true, legend: [[`${RF} (${t('median', 'mediana')})`, C.blue], [t('80 % range (scenarios + emulator error)', 'Faixa de 80 % (cenários + erro do emulador)'), C.blue, 'band'], [NS, C.gray, 'dash'], [t('Yield gap', 'Yield gap'), C.red, 'band'],
         ...(finished ? [] : [[t('Projection until maturity: median', 'Projeção até a maturidade: mediana'), C.blue, 'dash'], [t('80 % of the paths', '80 % dos caminhos'), C.blue, 'band light']]),
         ...(best && !finished ? [[t(`If the season goes on like ${best.year} (most similar year)`, `Se a safra seguir como ${best.year} (ano mais parecido)`), C.orange, 'dash']] : []), ...(seas ? [[t('With the seasonal forecast (80 % range)', 'Com a previsão sazonal (faixa de 80 %)'), C.violet, 'dot']] : [])] });
     const projNote = h('p.hint.proj-status');
@@ -340,7 +343,7 @@ ${t(`like ${best.year}`, `como ${best.year}`)}: ${fmt(d.best, 2)}` : ''}`;
     // seasonal forecast used
     if (seasonal && seas) {
       const pct = (r) => { const v = Math.round(100 * (r - 1)); return `${v > 0 ? '+' : v < 0 ? '−' : ''}${fmt(Math.abs(v), 0)} %`; };
-      el.append(h('section.card', h('h2', t('ECMWF seasonal forecast used', 'Previsão sazonal do ECMWF usada')),
+      el.append(h('section.card', h('h2', useSeasonal ? t('ECMWF seasonal forecast used', 'Previsão sazonal do ECMWF usada') : t('ECMWF seasonal forecast (not used in this mode)', 'Previsão sazonal do ECMWF (não usada neste modo)')),
         h('p.hint', t('Monthly anomalies of the ensemble mean relative to the model’s own climate (its re-forecasts), so the model biases cancel. Each past year keeps its day-to-day sequence and is shifted by these anomalies after the last day of the weather forecast: temperature and dew point added, rain and radiation multiplied. A seasonal forecast tells whether a month tends to be warmer, wetter or drier than normal — not the weather of each day — and its skill varies by region and season.',
           'Anomalias mensais da média do conjunto em relação ao clima do próprio modelo (as suas re-previsões), de modo que os erros sistemáticos do modelo se cancelam. Cada ano passado mantém a sua sequência dia a dia e é deslocado por essas anomalias depois do último dia da previsão do tempo: temperatura e ponto de orvalho somados, chuva e radiação multiplicadas. A previsão sazonal indica se um mês tende a ser mais quente, chuvoso ou seco que o normal — não o tempo de cada dia — e a sua qualidade varia com a região e a época.')),
         dataTable(seasonal.months, [

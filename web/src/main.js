@@ -175,7 +175,8 @@ let soilMissing = false;           // the last load failed for lack of soil: rel
 
 // ------------------------------------------------------------------ loading
 async function emulator(name = state.model) {
-  if (!state.emulators[name]) state.emulators[name] = Emulator.load(name);
+  // a promise while loading, then the Emulator itself (the sidebar reads it synchronously); a failed load can be retried
+  state.emulators[name] ??= Emulator.load(name).then((e) => { state.emulators[name] = e; return e; }, (e) => { state.emulators[name] = null; throw e; });
   return state.emulators[name];
 }
 
@@ -291,7 +292,9 @@ function buildCoefficients() {
 /** Cultivar parameters for the current settings (for AquaCrop the cycle uses the sowing day of year). */
 function cultivar(emu, { mg = null, factor = null } = {}) {
   const site = state.site, card = emu.card;
-  const overrides = Object.fromEntries([...$('coefficients').querySelectorAll('input')].filter((i) => i.value !== '' && Number.isFinite(+i.value)).map((i) => [i.dataset.k, +i.value]));
+  // the coefficient fields belong to the selected model; the other one (sowing window) uses its defaults
+  const own = $('coefficients').dataset.model === card.model;
+  const overrides = Object.fromEntries([...$('coefficients').querySelectorAll('input')].filter((i) => own && i.value !== '' && Number.isFinite(+i.value)).map((i) => [i.dataset.k, +i.value]));
   if (emu.family === 'dssat') {
     const g = mg ?? ($('mg').value !== '' ? +$('mg').value : typicalMg(card, site?.lat ?? 0));
     return { ...dssatCultivar(card, g), ...overrides, mg: g, ...population(card) };
@@ -374,6 +377,12 @@ function context(emu) {
     /** One season with the current management (override any field). */
     season: (year, extra = {}) => ({ year, sowing: fromYMD(year, s.month, s.day), cultivar: ctx.cultivar(), irrigated: s.irrigated, co2: s.co2, dt: s.dt, rainFactor: s.rainFactor, ...extra }),
     run: (seasons) => emu.run(site.ws, soil.features, seasons),
+    /** The other crop model at the same site, with its own cultivar settings: {emu, cultivar, run}. */
+    other: async () => {
+      const o = await emulator(Object.keys(EMULATORS).find((n) => n !== state.model));
+      const so = prepareSoil(site.profile, o.card, site.lat);
+      return { emu: o, cultivar: cultivar(o), run: (seasons) => o.run(site.ws, so.features, seasons) };
+    },
     variable: state.variable[emu.family] ?? emu.keys.yield,
     setVariable: (name) => { state.variable[emu.family] = name; redraw(); },
     tabState: (id, defaults) => (state.tabState[`${id}:${emu.family}`] ??= { ...defaults }),
@@ -452,13 +461,15 @@ function emptyState() {
     h('h2', t('Choose a site and load its weather and soil', 'Escolha um local e carregue o clima e o solo')),
     h('p', t('Use an example site, pick a point on the map or enter latitude and longitude — anywhere in the world. The daily weather since 1984 comes from NASA POWER and the soil profile from SoilGrids, the same sources used to train the emulators. Your spreadsheets, if uploaded, take precedence.',
       'Use um local de exemplo, escolha um ponto no mapa ou informe latitude e longitude — em qualquer lugar do mundo. O clima diário desde 1984 vem da NASA POWER e o perfil de solo do SoilGrids, as mesmas fontes usadas no treino dos emuladores. Suas planilhas, se enviadas, têm precedência.')),
+    h('p', t('For researchers, students and technical advisers. The results are simulations of uncalibrated crop models, not recommendations for farmers.',
+      'Para pesquisadores, estudantes e assistência técnica. Os resultados são simulações de modelos de cultura não calibrados, não recomendações para o produtor.')),
     h('div.chips', chips.map(([value, name]) => h('button.chip', { type: 'button', onclick: () => { $('preset').value = value; $('preset').dispatchEvent(new Event('change')); } }, name)),
       h('button.chip', { type: 'button', onclick: () => $('open-map').click() }, t('Pick on the map…', 'Escolher no mapa…'))),
     h('ul.features',
       h('li', h('strong', t('One season', 'Uma safra')), t(' — every model output (phenology, yield, biomass, water balance), domain warnings, growth curves and the weather of the cycle.', ' — todas as saídas do modelo (fenologia, produtividade, biomassa, balanço hídrico), avisos de domínio, curvas de crescimento e o clima do ciclo.')),
-      h('li', h('strong', t('Crop monitoring', 'Monitoramento da cultura')), t(' — the season in progress: weather observed so far and the 16-day forecast (Open-Meteo), the rest of the cycle from each past year adjusted by the ECMWF seasonal forecast; expected yield and yield gap followed week by week.', ' — a safra em andamento: clima observado até agora e a previsão de 16 dias (Open-Meteo), o resto do ciclo de cada ano passado ajustado pela previsão sazonal do ECMWF; produtividade esperada e yield gap acompanhados semana a semana.')),
+      h('li', h('strong', t('Crop monitoring', 'Monitoramento da cultura')), t(' — the season in progress: weather observed so far and the 16-day forecast (Open-Meteo), the rest of the cycle from each past year (optionally adjusted by the ECMWF seasonal forecast); expected yield and yield gap followed week by week.', ' — a safra em andamento: clima observado até agora e a previsão de 16 dias (Open-Meteo), o resto do ciclo de cada ano passado (opcionalmente ajustado pela previsão sazonal do ECMWF); produtividade esperada e yield gap acompanhados semana a semana.')),
       h('li', h('strong', t('Many years', 'Série de anos')), t(' — year-to-year variability, rainfed vs. no water stress, rain and evapotranspiration.', ' — variabilidade entre anos, sequeiro × sem estresse hídrico, chuva e evapotranspiração.')),
-      h('li', h('strong', t('Sowing window', 'Janela de semeadura')), t(' — year × date map, median, risk bands and best date.', ' — mapa ano × data, mediana, faixas de risco e melhor data.')),
+      h('li', h('strong', t('Sowing window', 'Janela de semeadura')), t(' — year × date map, median, risk bands and the two crop models side by side.', ' — mapa ano × data, mediana, faixas de risco e os dois modelos de cultura lado a lado.')),
       h('li', h('strong', t('Cultivars', 'Cultivares')), t(' — maturity groups or cycle lengths and the sensitivity to each parameter.', ' — grupos de maturidade ou ciclos e sensibilidade a cada parâmetro.')),
       h('li', h('strong', t('Climate scenarios', 'Cenários climáticos')), t(' — warming, CO₂ and rain, as in training.', ' — aquecimento, CO₂ e chuva, como no treino.'))));
 }

@@ -6,7 +6,7 @@ import { GROUP_ORDER, groupLabel } from '../../engine/units.js';
 import { etoDay, gdd } from '../../engine/weather.js';
 import { t } from '../../i18n.js';
 import { C, draw, figure, Plot } from '../charts.js';
-import { domainSummary, exporter, grid, header, levelBadge, table } from '../common.js';
+import { domainSummary, exporter, failureNote, grid, header, levelBadge, table } from '../common.js';
 import { auto, fmt, h, mean } from '../dom.js';
 import { plantCard } from '../plant.js';
 
@@ -212,6 +212,8 @@ export const seasonTab = {
       tile(t('Rain in the cycle', 'Chuva no ciclo'), fmt(v(main, k.rain), 0), 'mm'),
       tile(t('Evapotranspiration', 'Evapotranspiração'), fmt(v(main, k.et), 0), 'mm'),
     ));
+
+    const failure = failureNote(emu, [main]); if (failure) el.append(failure);
 
     // domain
     const outList = main.outOfDomain.map((name) => [name, main.inputs[name], emu.card.domain[name]]);

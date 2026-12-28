@@ -50,7 +50,7 @@ Yield error by world region and the global map of the sites: [`analises/RESULTAD
 browser, anywhere in the world (NASA POWER weather, SoilGrids soil, or your own spreadsheets): one
 season, many years, sowing window, cultivars, climate scenarios and **crop monitoring** of the
 season in progress (observed weather and the 16-day forecast from Open-Meteo, the rest of the cycle
-from past years shifted by the ECMWF seasonal forecast; expected yield and yield gap week by week). The *One season* tab shows the emulated
+from past years, optionally shifted by the ECMWF seasonal forecast; expected yield and yield gap week by week). The *One season* tab shows the emulated
 daily curves and an animated plant that grows, flowers, fills pods and wilts with them; the plant
 population is a management input.
 How to read every chart and number: [guide](docs/guide.md) ([guia em português](docs/guia.md)), also in

@@ -4,6 +4,8 @@ O [CropEmu](https://fcoliveira-utfpr.github.io/emulator_crop/) simula safras de 
 
 Uma regra vale para todas as abas: **o resultado é o que o modelo de cultura simularia para aquele clima, solo e cultivar, não uma medida da lavoura**. Pragas, doenças, plantas daninhas, nitrogênio e o manejo real ficam de fora. Use o CropEmu para comparar opções (datas, cultivares, anos, cenários) e entender riscos, não para prever a produtividade exata de um talhão.
 
+O CropEmu é feito para pesquisadores, estudantes e assistência técnica. Os modelos de cultura não são calibrados para cada local, então os resultados não são uma recomendação para o produtor: uma decisão na lavoura exige ensaios locais, as regras oficiais da região e assistência técnica.
+
 [English version](guide.md)
 
 **Conteúdo**
@@ -30,7 +32,7 @@ A barra lateral define a safra; as abas mostram análises diferentes da mesma co
    - o DSSAT simula a fotossíntese, o fotoperíodo e os grupos de maturidade;
    - o AquaCrop é guiado pela transpiração e pela cobertura do dossel, com o ciclo em graus-dia.
 
-   A diferença entre eles é uma medida da incerteza dos próprios modelos de cultura. Quando os dois concordam, a conclusão é mais robusta.
+   A diferença entre eles é uma medida da incerteza dos próprios modelos de cultura. Quando eles discordam, a conclusão depende do modelo. Quando concordam, ela ainda não está confirmada, porque os dois deixam de fora os mesmos processos.
 2. **Local e dados.**
    - **Onde escolher o local:** um local de exemplo, um ponto no mapa, as coordenadas ou a sua localização.
    - **Origem padrão dos dados:** o clima diário vem da NASA POWER (desde 1984) e o solo do SoilGrids 2.0, as mesmas fontes do treino.
@@ -110,13 +112,13 @@ Acompanha a **safra em andamento**, semeada no ano atual. O clima é conhecido s
 - **Previsão do tempo:** os próximos 16 dias (Open-Meteo).
 - **Resto do ciclo:** o clima de **cada ano passado** nas mesmas datas, o que gera um cenário por ano.
 - **Resto do ciclo** (seletor no topo):
-  - *Previsão sazonal (ECMWF)*: os anos passados são deslocados mês a mês pelas anomalias da previsão sazonal (mais quente, mais chuvoso etc.);
-  - *Anos passados*: usa os anos como foram.
+  - *Anos passados* (padrão): usa os anos como foram. É o modo testado em safras passadas;
+  - *Previsão sazonal (ECMWF), não avaliada*: os anos passados são deslocados mês a mês pelas anomalias da previsão sazonal (mais quente, mais chuvoso etc.). O efeito dela na precisão não foi testado; use-a como exploração.
 
 Solo e cultivar ficam fixos; só o clima muda entre cenários. A safra é refeita **a cada 7 dias** desde a semeadura, cada vez com o clima conhecido até aquela data. Por isso dá para ver como a expectativa mudou ao longo da safra.
 
 **Quadros do topo**
-- **Produtividade esperada:** a mediana dos cenários, em sequeiro. O texto embaixo traz a faixa de 80 %: a dispersão dos cenários (o clima que ainda vai acontecer) ampliada pelo erro do emulador (o RMSE da validação), para que seja uma faixa de 80 % do que o modelo de cultura simularia. Quanto mais estreita, menos o resultado depende do clima que ainda vai acontecer. Em testes com safras passadas (hindcast), a expectativa ficou perto da climatologia na semeadura e passou a ser confiável a partir de uns 30–45 dias após a semeadura no AquaCrop e de 60–90 dias no DSSAT.
+- **Produtividade esperada:** a mediana dos cenários, em sequeiro. O texto embaixo traz a faixa de 80 %: a dispersão dos cenários (o clima que ainda vai acontecer) ampliada pelo erro do emulador (o RMSE da validação), para que seja uma faixa de 80 % do que o modelo de cultura simularia. Quanto mais estreita, menos o resultado depende do clima que ainda vai acontecer. Em testes com safras passadas (hindcast de 30 safras em sete locais, modo *Anos passados*, contra os modelos de cultura e não contra produtividades medidas), a expectativa ficou perto da climatologia na semeadura e claramente melhor que ela a partir de uns 30 dias após a semeadura no AquaCrop e de 75 dias no DSSAT.
 - **Ano mais parecido até agora:** o ano passado cujo clima, de 30 dias antes da semeadura até o último dia observado, mais se pareceu com o desta safra. A comparação é semana a semana: chuva da semana, chuva acumulada e Tmax e Tmin médias, cada uma medida em relação à variação entre os anos, com mais peso nas semanas recentes. O texto traz a produtividade do cenário em que o resto do ciclo segue esse ano, em t/ha e em % do potencial (sem estresse hídrico), e os dois anos seguintes do ranking. É o **cenário mais provável** só no sentido de "a safra vem parecida com aquele ano até aqui"; o futuro ainda pode seguir outro caminho. No hindcast, esse cenário errou a produtividade final mais do que a mediana de todos os cenários, em todas as datas: use-o para imaginar a safra, e a mediana e a faixa de 80 % para estimar a produtividade.
 - **Variação desde a semeadura:** quanto a expectativa subiu ou caiu em relação à da data da semeadura. Uma queda indica que o clima até agora foi pior que o dos anos passados naquelas semanas.
 - **Yield gap (água):** a mediana, entre os cenários, da diferença *sem estresse hídrico − sequeiro*. É a produtividade que o modelo atribui à falta de água. Perto de zero, a água não está limitando.
@@ -130,7 +132,7 @@ Solo e cultivar ficam fixos; só o clima muda entre cenários. A safra é refeit
 - **Área vermelha:** o yield gap.
 - **Trecho tracejado:** a estimativa que já usa a previsão de 16 dias.
 - **Losango roxo com barra:** a estimativa com a previsão sazonal e a sua faixa de 80 %.
-- **Projeção até a maturidade (depois de hoje):** cada ano passado, um de cada vez, é tomado como o clima que vai acontecer (um "caminho"); a cada 2 semanas, a safra é refeita com o clima que seria conhecido naquela data e os outros anos para o resto. **Linha azul tracejada:** a mediana dos caminhos; **faixa clara:** 80 % dos caminhos, que abre até a maturidade, onde mostra as produtividades finais; **linha laranja tracejada:** o caminho do ano mais parecido, que termina na produtividade final daquele ano. A projeção usa os anos passados como foram (sem a previsão sazonal) e é calculada depois do resto da aba (alguns segundos).
+- **Projeção até a maturidade (depois de hoje):** cada ano passado, um de cada vez, é tomado como o clima que vai acontecer (um "caminho"); a cada 2 semanas, a safra é refeita com o clima que seria conhecido naquela data e os outros anos para o resto. **Linha azul tracejada:** a mediana dos caminhos; **faixa clara:** 80 % dos caminhos, que abre até a maturidade, onde mostra as produtividades finais com o erro do emulador; **linha laranja tracejada:** o caminho do ano mais parecido, que termina na produtividade final daquele ano. A projeção usa os anos passados como foram (sem a previsão sazonal) e é calculada depois do resto da aba (alguns segundos).
 - **Linha vertical:** hoje.
 
 Como ler: uma linha que desce semana após semana indica que o clima está piorando a safra. Um losango abaixo da linha indica que a previsão sazonal é menos favorável que a média dos anos passados.
@@ -182,6 +184,8 @@ Cuidados com a previsão sazonal:
 - **Chuva prevista para os próximos 15 dias.**
 
 **Cuidados**
+- Com o AquaCrop, o monitoramento é indicativo: a produtividade tem nível de aceitação *com cautela*. Acompanhe a tendência e a faixa, e compare com o DSSAT.
+- O emulador do AquaCrop não identifica safras em que a cultura não emergiria ou seria perdida: ele sempre devolve uma produtividade e as datas. Quando a produtividade fica abaixo do erro do emulador, o app avisa de uma **possível perda total**; desconsidere as datas dessas safras.
 - No começo do ciclo, a faixa é larga e o resultado diz mais sobre o clima típico do local que sobre esta safra.
 - O yield gap é só o efeito da água. Pragas, doenças e nutrição não entram.
 - A previsão de 16 dias e a sazonal podem errar. Compare o modo *Previsão sazonal* com o modo *Anos passados* para ver quanto a conclusão depende dela.
@@ -226,14 +230,16 @@ A mesma safra (mesmo dia e mês de semeadura, mesma cultivar e manejo) repetida 
 
 ## Janela de semeadura
 
-Simula **muitas datas de semeadura em todos os anos** do período. Responde quando semear para ter maior produtividade e menor risco.
+Simula **muitas datas de semeadura em todos os anos** do período. Mostra como a produtividade e o risco simulados mudam com a data.
+
+É uma comparação, não uma recomendação de semeadura. Os modelos de cultura não estão calibrados para o local, e o app não conhece as regras oficiais: antes de usar uma data, confira o zoneamento de risco climático (ZARC), o vazio sanitário e o calendário de semeadura da região, e os ensaios locais.
 
 **Controles.** Início e fim da janela, intervalo entre datas (em dias), a variável e o limite de risco (um valor fixo ou um percentil, que por padrão é o de 20 % de todas as safras).
 
 **Quadros do topo**
-- **Melhor mediana:** a data com a maior mediana entre os anos e a faixa de 10 a 90 %.
-- **Menor risco:** a data com a menor fração de anos abaixo do limite.
-- **Maturidade na melhor data:** a duração do ciclo e a data aproximada da colheita.
+- **Maior mediana simulada:** a data com a maior mediana entre os anos e a faixa de 10 a 90 %.
+- **Menor risco simulado:** a data com a menor fração de anos abaixo do limite.
+- **Maturidade na maior mediana:** a duração do ciclo e a data aproximada da colheita.
 
 **Variável por ano e data de semeadura** (mapa de cores).
 - **Linhas e colunas:** cada linha é um ano e cada coluna uma data de semeadura; cada célula é uma safra.
@@ -243,8 +249,15 @@ Simula **muitas datas de semeadura em todos os anos** do período. Responde quan
 **Mediana e faixas entre os anos.**
 - **Linha:** a mediana por data.
 - **Faixas:** 25–75 % e 10–90 % dos anos.
-- **Linha tracejada:** a melhor mediana.
+- **Linha tracejada:** a maior mediana.
 - **Como ler:** prefira datas com mediana alta **e** faixa estreita. Uma data com mediana um pouco menor e faixa bem mais estreita pode ser a escolha mais segura.
+
+**Os dois modelos de cultura lado a lado** (sempre a produtividade de grãos).
+- **Linhas, faixas e linhas tracejadas:** mediana, 10–90 % dos anos e data da maior mediana, para o DSSAT (azul) e o AquaCrop (laranja). É calculado alguns segundos depois do resto da aba.
+- **Perda na data do outro modelo:** quanto a mediana cai em um modelo ao semear na data escolhida pelo outro.
+- **Aviso de discordância:** aparece quando uma das datas perde mais de 5 % da maior mediana no outro modelo. A data então depende do modelo e não deve ser escolhida por um deles só.
+- **Quando concordam:** isso não confirma a data, porque nenhum dos modelos está calibrado e os dois deixam de fora pragas, doenças, nitrogênio e perdas na colheita.
+- **Cultivar:** cada modelo usa a sua própria configuração do painel (grupo de maturidade no DSSAT, duração do ciclo no AquaCrop), então compare a duração do ciclo na tabela. O modelo que não está selecionado usa os valores padrão dos outros coeficientes.
 
 **Risco.** Fração dos anos com a variável abaixo do limite, por data. Quanto menor, mais segura a data.
 
@@ -384,7 +397,7 @@ Não necessariamente. O app mostra o que o DSSAT ou o AquaCrop simulariam com a 
 **DSSAT ou AquaCrop: qual usar?**
 - O DSSAT representa melhor o grupo de maturidade e o fotoperíodo.
 - O AquaCrop é mais simples e focado na água.
-- Rodar os dois e comparar é a melhor prática. Se a conclusão é a mesma nos dois, ela é mais confiável.
+- Rode os dois e compare. Se as conclusões forem diferentes, o resultado depende do modelo. Se forem iguais, a conclusão ainda não está confirmada: os dois deixam de fora os mesmos processos e nenhum está calibrado para o seu local.
 
 **Por que algumas safras aparecem marcadas ou somem dos gráficos?**
 - **Marcadas:** têm alguma entrada fora do domínio do treino.

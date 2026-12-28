@@ -4,6 +4,8 @@
 
 One rule applies to every tab: **the result is what the crop model would simulate for that weather, soil and cultivar, not a measurement of the field**. Pests, diseases, weeds, nitrogen and the actual management are outside it. Use CropEmu to compare options (dates, cultivars, years, scenarios) and to understand risk, not to predict the exact yield of a field.
 
+CropEmu is made for researchers, students and technical advisers. The crop models are not calibrated for each site, so the results are not a recommendation for farmers: a decision in the field needs local trials, the official rules of the region and technical advice.
+
 [Versão em português](guia.md)
 
 **Contents**
@@ -30,7 +32,7 @@ The sidebar defines the season; the tabs show different analyses of the same set
    - DSSAT simulates photosynthesis, photoperiod and maturity groups;
    - AquaCrop is driven by transpiration and canopy cover, with the cycle in growing degrees.
 
-   The difference between them is a measure of the uncertainty of the crop models themselves. When both agree, the conclusion is more robust.
+   The difference between them is a measure of the uncertainty of the crop models themselves. When they disagree, the conclusion depends on the model. When they agree, it is still not confirmed, because both leave out the same processes.
 2. **Site and data.**
    - **Where to choose the site:** an example site, a point on the map, the coordinates or your location.
    - **Default data sources:** the daily weather comes from NASA POWER (since 1984) and the soil from SoilGrids 2.0, the same sources used in training.
@@ -110,13 +112,13 @@ Follows the **season in progress**, sown in the current year. The weather is onl
 - **Weather forecast:** the next 16 days (Open-Meteo).
 - **Rest of the cycle:** the weather of **each past year** on the same dates, which gives one scenario per year.
 - **Rest of the cycle** (selector at the top):
-  - *Seasonal forecast (ECMWF)*: the past years are shifted month by month by the anomalies of the seasonal forecast (warmer, wetter and so on);
-  - *Past years*: uses the years as they were.
+  - *Past years* (default): uses the years as they were. It is the mode tested on past seasons;
+  - *Seasonal forecast (ECMWF), not evaluated*: the past years are shifted month by month by the anomalies of the seasonal forecast (warmer, wetter and so on). Its effect on the accuracy was not tested; use it as an exploration.
 
 Soil and cultivar stay fixed; only the weather changes between scenarios. The season is re-run **every 7 days** since sowing, each time with the weather known up to that date. That is why you can see how the expectation changed along the season.
 
 **Top tiles**
-- **Expected yield:** the median of the scenarios, rainfed. The line below gives the 80 % range: the spread of the scenarios (the weather still to come) widened by the error of the emulator (its validation RMSE), so that it is an 80 % range of what the crop model would simulate. The narrower it is, the less the result depends on the weather still to come. In tests on past seasons (hindcast), the expectation was close to the climatology at sowing and became reliable from about 30–45 days after sowing in AquaCrop and 60–90 days in DSSAT.
+- **Expected yield:** the median of the scenarios, rainfed. The line below gives the 80 % range: the spread of the scenarios (the weather still to come) widened by the error of the emulator (its validation RMSE), so that it is an 80 % range of what the crop model would simulate. The narrower it is, the less the result depends on the weather still to come. In tests on past seasons (hindcast of 30 seasons at seven sites, *Past years* mode, against the crop models and not against measured yields), the expectation was close to the climatology at sowing and clearly better than it from about 30 days after sowing in AquaCrop and 75 days in DSSAT.
 - **Most similar year so far:** the past year whose weather, from 30 days before sowing to the last observed day, was closest to this season's. The comparison is week by week: rain of the week, rain accumulated and mean Tmax and Tmin, each measured against the spread between the years, with more weight on the recent weeks. The text gives the yield of the scenario whose rest of the cycle follows that year, in t/ha and in % of the potential (no water stress), and the next two years of the ranking. It is the **most likely scenario** only in the sense of "the season looks like that year so far"; the future can still take another path. In the hindcast, this scenario missed the final yield more than the median of all the scenarios did, at every date: use it to picture the season, and the median and the 80 % range to estimate the yield.
 - **Change since sowing:** how much the expectation rose or fell compared with the one at the sowing date. A fall means the weather so far was worse than that of the past years in those weeks.
 - **Yield gap (water):** the median, across the scenarios, of *no water stress − rainfed*. It is the yield the model attributes to the lack of water. Near zero, water is not limiting.
@@ -130,7 +132,7 @@ Soil and cultivar stay fixed; only the weather changes between scenarios. The se
 - **Red area:** the yield gap.
 - **Dashed segment:** the estimate that already uses the 16-day forecast.
 - **Violet diamond with a bar:** the estimate with the seasonal forecast and its 80 % range.
-- **Projection until maturity (after today):** each past year in turn is taken as the weather to come (a "path"); every 2 weeks, the season is re-run with the weather that would be known on that date and the other years for the rest. **Dashed blue line:** the median of the paths; **light band:** 80 % of the paths, opening up to maturity, where it shows the final yields; **dashed orange line:** the path of the most similar year, ending at that year's final yield. The projection uses the past years as they were (no seasonal forecast) and is computed after the rest of the tab (a few seconds).
+- **Projection until maturity (after today):** each past year in turn is taken as the weather to come (a "path"); every 2 weeks, the season is re-run with the weather that would be known on that date and the other years for the rest. **Dashed blue line:** the median of the paths; **light band:** 80 % of the paths, opening up to maturity, where it shows the final yields with the emulator error; **dashed orange line:** the path of the most similar year, ending at that year's final yield. The projection uses the past years as they were (no seasonal forecast) and is computed after the rest of the tab (a few seconds).
 - **Vertical line:** today.
 
 How to read it: a line that falls week after week means the weather is hurting the season. A diamond below the line means the seasonal forecast is less favourable than the average of the past years.
@@ -182,6 +184,8 @@ Caveats about the seasonal forecast:
 - **Forecast rain for the next 15 days.**
 
 **Caveats**
+- With AquaCrop, the monitoring is indicative: its yield has the acceptance level *caution*. Follow the trend and the range, and compare with DSSAT.
+- The AquaCrop emulator does not identify seasons in which the crop would not emerge or would be lost: it always returns a yield and dates. When the yield is below the error of the emulator, the app warns of a **possible crop failure**; disregard the dates of those seasons.
 - Early in the cycle, the band is wide and the result says more about the typical weather of the site than about this season.
 - The yield gap is only the effect of water. Pests, diseases and nutrition are not included.
 - The 16-day and seasonal forecasts can be wrong. Compare the *Seasonal forecast* mode with the *Past years* mode to see how much the conclusion depends on them.
@@ -226,14 +230,16 @@ The same season (same sowing day and month, same cultivar and management) repeat
 
 ## Sowing window
 
-Simulates **many sowing dates in every year** of the period. It answers when to sow for higher yield and lower risk.
+Simulates **many sowing dates in every year** of the period. It shows how the simulated yield and risk change with the date.
+
+It is a comparison, not a sowing recommendation. The crop models are not calibrated for the site, and the app does not know the official rules: before using a date, check the climate risk zoning, the soybean-free period and the sowing calendar of the region (in Brazil, the ZARC and the *vazio sanitário*), and local trials.
 
 **Controls.** Start and end of the window, the step between dates (days), the variable and the risk threshold (a fixed value or a percentile, by default the 20th of all seasons).
 
 **Top tiles**
-- **Best median:** the date with the highest median across the years and its 10–90 % range.
-- **Lowest risk:** the date with the smallest share of years below the threshold.
-- **Maturity at the best date:** the cycle length and the approximate harvest date.
+- **Highest simulated median:** the date with the highest median across the years and its 10–90 % range.
+- **Lowest simulated risk:** the date with the smallest share of years below the threshold.
+- **Maturity at the highest median:** the cycle length and the approximate harvest date.
 
 **Variable by year and sowing date** (colour map).
 - **Rows and columns:** each row is a year and each column a sowing date; each cell is one season.
@@ -243,8 +249,15 @@ Simulates **many sowing dates in every year** of the period. It answers when to 
 **Median and bands across the years.**
 - **Line:** the median for each date.
 - **Bands:** 25–75 % and 10–90 % of the years.
-- **Dashed line:** the best median.
+- **Dashed line:** the highest median.
 - **How to read it:** prefer dates with a high median **and** a narrow band. A date with a slightly lower median and a much narrower band may be the safer choice.
+
+**The two crop models side by side** (always grain yield).
+- **Lines, bands and dashed lines:** median, 10–90 % of the years and date of the highest median, for DSSAT (blue) and AquaCrop (orange). It is computed a few seconds after the rest of the tab.
+- **Loss on the other model's date:** how much the median falls in one model when sowing on the date chosen by the other.
+- **Disagreement warning:** shown when either date loses more than 5 % of the highest median in the other model. The date then depends on the model and should not be chosen from one of them alone.
+- **When they agree:** it does not confirm the date, because neither model is calibrated and both leave out pests, diseases, nitrogen and harvest losses.
+- **Cultivar:** each model uses its own settings of the sidebar (maturity group in DSSAT, cycle length in AquaCrop), so compare the cycle lengths in the table. The model that is not selected uses the default values of the other coefficients.
 
 **Risk.** Share of the years with the variable below the threshold, for each date. The lower it is, the safer the date.
 
@@ -384,7 +397,7 @@ Not necessarily. The app shows what DSSAT or AquaCrop would simulate with the gi
 **DSSAT or AquaCrop: which one should I use?**
 - DSSAT represents the maturity group and photoperiod better.
 - AquaCrop is simpler and focused on water.
-- Running both and comparing is the best practice. If the conclusion is the same in both, it is more reliable.
+- Run both and compare. If the conclusions differ, the result depends on the model. If they are the same, the conclusion is still not confirmed: both leave out the same processes and neither is calibrated for your site.
 
 **Why are some seasons flagged or missing from the charts?**
 - **Flagged:** they have an input outside the training domain.
