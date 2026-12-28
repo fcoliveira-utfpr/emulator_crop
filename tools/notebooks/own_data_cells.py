@@ -112,7 +112,7 @@ for ax, (v, lab) in zip(axes, [("srad", "radiation (MJ/m²/d)"), ("tmax", "Tmax 
         a, b = a.resample("10D").sum(), b.resample("10D").sum()
     ax.scatter(a, b, s=8, alpha=0.5, color=SERIES[0], lw=0)
     lim = [min(a.min(), b.min()), max(a.max(), b.max())]
-    ax.plot(lim, lim, color="0.4", lw=1)
+    ax.plot(lim, lim, color="#111111", lw=1, ls="--")
     ax.set(xlabel="station", ylabel="NASA POWER", title=f"{lab}\\nbias {(b - a).mean():+.2f}, r {np.corrcoef(a, b)[0, 1]:.2f}")
 fig.suptitle("Paragominas: station vs. NASA POWER on the same days", y=1.04)
 fig.tight_layout(); plt.show()"""),
@@ -136,7 +136,7 @@ print(w.attrs["filled_from"])
 fig, ax = plt.subplots(figsize=(12, 2.6))
 win = w.loc["2017-12-01":"2018-07-31"]
 src = stations["PARA"].reindex(win.index)["tmax"].notna()
-ax.bar(win.index, win["rain"], color=np.where(src, "#2a78d6", "#eb6834"), width=1)
+ax.bar(win.index, win["rain"], color=np.where(src, "#4f7cac", "#ee7d1c"), width=1)
 ax.set(ylabel="rain (mm/d)", title="Paragominas 2018: station days (blue) and days taken from NASA POWER (orange)")
 ax.axvline(pd.Timestamp("2018-01-06"), color="k", lw=1, ls="--")
 fig.tight_layout(); plt.show()"""),
@@ -165,7 +165,7 @@ for ax, sid in zip(axes, show):
     m = soils[sid]
     ptf = hydraulics(m.drop(columns=["ll", "dul", "sat", "ksat"]), method=emu.card["hydraulics"], lat=SITES[sid]["lat"])
     mid = (m["top"] + m["bottom"]) / 2
-    for col, colr in (("ll", "#e34948"), ("dul", "#2a78d6")):
+    for col, colr in (("ll", "#e0282b"), ("dul", "#4f7cac")):
         ax.plot(m[col], mid, color=colr, lw=2, marker="o", ms=3, label=f"{col} measured")
         ax.plot(ptf[col], mid, color=colr, lw=1.5, ls="--", label=f"{col} {emu.card['hydraulics']} PTF")
     ax.invert_yaxis() if sid == show[0] else None
@@ -317,7 +317,7 @@ for ax, (v, lab) in zip(axes, [("yield", {ylab!r})] + {pheno!r}):
         ax.scatter(d.loc[ood, "obs_" + v], d.loc[ood, v], facecolor="none", edgecolor=SERIES[i], s=36, lw=1.4)
     lim = np.nanpercentile(field[["obs_" + v, v]].to_numpy(float), [0, 100])
     lim = [lim[0] * 0.9, lim[1] * 1.05]
-    ax.plot(lim, lim, color="0.4", lw=1); ax.set(xlim=lim, ylim=lim)
+    ax.plot(lim, lim, color="#111111", lw=1, ls="--"); ax.set(xlim=lim, ylim=lim)
     sc = scores(field, "obs_" + v, v)
     ax.set(xlabel="observed", ylabel="emulated", title=f"{{lab}}\\nRMSE {{sc['RMSE']:.0f}}, bias {{sc['bias']:+.0f}}, n {{sc['n']:.0f}}")
 axes[0].legend(loc="upper left")
@@ -422,7 +422,7 @@ ax.legend()
 ax = axes[1]
 c = calib["MG77PA (13)"]
 lf = np.unique([g[0] for g in c["grid"]]); sf = np.unique([g[1] for g in c["grid"]])
-im = ax.pcolormesh(sf, lf, c["rmse_y"], cmap="viridis_r", shading="nearest")
+im = ax.pcolormesh(sf, lf, c["rmse_y"], cmap="YlGnBu_r", shading="nearest")
 ax.scatter([c["cultivar"]["SFDUR"]], [c["cultivar"]["LFMAX"]], marker="*", s=150, color="w", edgecolor="k")
 plt.colorbar(im, ax=ax, label="RMSE of yield (kg/ha)")
 ax.set(xlabel="SFDUR", ylabel="LFMAX", title="step 2 (MG77PA): yield RMSE on the 2018 grid")
@@ -431,7 +431,7 @@ for i, (cv, c) in enumerate(calib.items()):
     v = c["val"]
     ax.scatter(v["obs_yield"], v["yield"], color=SERIES[i], marker="x", s=40, label=f"{cv[:6]} study cultivar")
     ax.scatter(v["obs_yield"], v["HWAM_cal"], color=SERIES[i], s=40, label=f"{cv[:6]} calibrated in domain")
-lim = [1500, 6000]; ax.plot(lim, lim, color="0.4", lw=1); ax.set(xlim=lim, ylim=lim)
+lim = [1500, 6000]; ax.plot(lim, lim, color="#111111", lw=1, ls="--"); ax.set(xlim=lim, ylim=lim)
 ax.set(xlabel="observed yield 2019 (kg/ha)", ylabel="emulated", title="evaluation: 2019 (not used in the calibration)")
 ax.legend(fontsize=7)
 fig.tight_layout(); plt.show()
@@ -499,7 +499,7 @@ code("""fig, axes = plt.subplots(1, 3, figsize=(15, 4.2))
 c = calib["MG77PA (13)"]
 hi_ = np.unique([g[0] for g in c["grid"]]); wp_ = np.unique([g[1] for g in c["grid"]])
 ax = axes[0]
-im = ax.pcolormesh(wp_, hi_, c["rmse_y"], cmap="viridis_r", shading="nearest")
+im = ax.pcolormesh(wp_, hi_, c["rmse_y"], cmap="YlGnBu_r", shading="nearest")
 ax.scatter([c["cultivar"]["wp"]], [c["cultivar"]["hio"]], marker="*", s=150, color="w", edgecolor="k")
 plt.colorbar(im, ax=ax, label="RMSE of yield (kg/ha)")
 ax.set(xlabel="wp (g/m²)", ylabel="hio (%)", title="MG77PA: yield RMSE on the 2018 grid")
@@ -508,14 +508,14 @@ for i, (cv, c) in enumerate(calib.items()):
     v = c["val"]
     ax.scatter(v["obs_maturity"], v["maturity"], color=SERIES[i], marker="x", s=40, label=f"{cv[:6]} observed cycle")
     ax.scatter(v["obs_maturity"], v["maturity_cal"], color=SERIES[i], s=40, label=f"{cv[:6]} cycle of 2018")
-lim = [80, 105]; ax.plot(lim, lim, color="0.4", lw=1); ax.set(xlim=lim, ylim=lim)
+lim = [80, 105]; ax.plot(lim, lim, color="#111111", lw=1, ls="--"); ax.set(xlim=lim, ylim=lim)
 ax.set(xlabel="observed maturity 2019 (DAS)", ylabel="emulated", title="evaluation: maturity 2019"); ax.legend(fontsize=7)
 ax = axes[2]
 for i, (cv, c) in enumerate(calib.items()):
     v = c["val"]
     ax.scatter(v["obs_yield"], v["yield"], color=SERIES[i], marker="x", s=40, label=f"{cv[:6]} default parameters")
     ax.scatter(v["obs_yield"], v["yield_cal"], color=SERIES[i], s=40, label=f"{cv[:6]} calibrated")
-lim = [1500, 6000]; ax.plot(lim, lim, color="0.4", lw=1); ax.set(xlim=lim, ylim=lim)
+lim = [1500, 6000]; ax.plot(lim, lim, color="#111111", lw=1, ls="--"); ax.set(xlim=lim, ylim=lim)
 ax.set(xlabel="observed yield 2019 (kg/ha)", ylabel="emulated (dry)", title="evaluation: yield 2019"); ax.legend(fontsize=7)
 fig.tight_layout(); plt.show()
 

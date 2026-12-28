@@ -10,6 +10,9 @@ from pathlib import Path
 
 import nbformat as nbf
 
+sys.path.insert(0, str(Path(__file__).parent))
+from style import STYLE
+
 md, code = nbf.v4.new_markdown_cell, nbf.v4.new_code_cell
 REPO = "https://github.com/fcoliveira-utfpr/emulator_crop"
 APP = "https://fcoliveira-utfpr.github.io/emulator_crop/"
@@ -65,50 +68,47 @@ import numpy as np
 import pandas as pd
 
 print("cropemu", cropemu.__version__, cropemu.available())"""),
-md("""The next cell only sets the look of the charts (the colors and cards of the web app) and can be skipped."""),
-code("""from matplotlib.patches import FancyBboxPatch
-from matplotlib.transforms import Bbox
-
-BLUE, ORANGE, AQUA, YELLOW, VIOLET, RED, RAIN, GRAY = "#2a78d6", "#eb6834", "#1baf7a", "#eda100", "#6250d6", "#e34948", "#86b6ef", "#8a8a85"
-NAVY, MUTED, LINE, PAGE, GREEN = "#10324d", "#66757f", "#e2e7dc", "#f4f6f1", "#3d7010"
-COLOR = {"DSSAT": BLUE, "AquaCrop": ORANGE}
-plt.rcParams.update({"font.size": 9, "figure.dpi": 110, "figure.facecolor": PAGE, "savefig.pad_inches": 0.15, "text.color": NAVY,
-                     "axes.edgecolor": "#cdd5c6", "axes.labelcolor": MUTED, "xtick.color": MUTED, "ytick.color": MUTED, "xtick.labelcolor": NAVY,
-                     "ytick.labelcolor": NAVY, "axes.spines.top": False, "axes.spines.right": False, "axes.spines.left": False, "ytick.left": False,
-                     "axes.grid": True, "axes.grid.axis": "y", "axes.axisbelow": True, "grid.color": "#e6e9e3", "legend.frameon": False, "legend.fontsize": 8})
+md("""The next cell only sets the look of the charts (those of the figures of the article) and can be skipped."""),
+code(STYLE + """
+COLOR, NAVY = {"DSSAT": BLUE, "AquaCrop": ORANGE}, INK
+SHARE = dict(gridspec_kw={"wspace": 0})                                  # neighbouring charts with one y axis are joined
 
 
-def panel(ax, title, note=""):
-    \"\"\"Title of a card and, below it, what is drawn and its unit.\"\"\"
-    ax.set_title(title, loc="left", fontweight="bold", fontsize=10, pad=20 if note else 8)
-    ax.annotate(note, (0, 1), (0, 7), xycoords="axes fraction", textcoords="offset points", color=MUTED, fontsize=8)
+def panel(ax, title, note="", inside=False):
+    \"\"\"Title of a chart and what is drawn, with its unit: above the chart, or in its top left corner.\"\"\"
+    if inside:
+        ax.text(0.03, 0.96, title, transform=ax.transAxes, va="top", fontweight="bold", zorder=9)
+    else:
+        ax.set_title(title, pad=20 if note else 6)
+    if note:
+        ax.annotate(note, (0.5, 1), (0, 6), xycoords="axes fraction", textcoords="offset points", ha="center", fontsize=9)
 
 
 def tile(ax, label, value, note="", main=False):
     \"\"\"One headline number.\"\"\"
-    ax.set(xticks=[], yticks=[]); ax.spines[:].set_visible(False); ax.patch.set_visible(False); ax.tile = "#edf4e3" if main else "white"
-    ax.text(0.06, 0.80, label, fontsize=8, fontweight="bold", color=MUTED, va="center")
-    ax.text(0.06, 0.47, value, fontsize=16 if main else 14, fontweight="bold", color=GREEN if main else NAVY, va="center")
-    ax.text(0.06, 0.15, note, fontsize=7.5, color=MUTED, va="center")
+    ax.set(xticks=[], yticks=[], facecolor="#dbe6f0" if main else "white")
+    ax.text(0.5, 0.80, label, fontweight="bold", va="center", ha="center")
+    ax.text(0.5, 0.47, value, fontsize=16, fontweight="bold", color=PETROL if main else INK, va="center", ha="center")
+    ax.text(0.5, 0.15, note, fontsize=9, va="center", ha="center")
+
+
+def heat(ax, z, cmap, text="{:.1f}", size=8.5, **k):
+    \"\"\"Annotated heat map: the value inside each cell.\"\"\"
+    im = ax.pcolormesh(range(z.shape[1]), range(z.shape[0]), z, cmap=cmap, edgecolor="white", lw=0.8, **k); ax.grid(False); ax.tick_params(length=0)
+    for (i, j), v in np.ndenumerate(np.asarray(z)):
+        r, g, b, _ = im.cmap(im.norm(v))
+        ax.text(j, i, text.format(v).replace("-", "−"), ha="center", va="center", fontsize=size, color=INK if 0.3 * r + 0.59 * g + 0.11 * b > 0.5 else "white")
+    return im
 
 
 def show(fig, title="", layout=True):
-    \"\"\"Draw a white card behind each chart and show the figure.\"\"\"
     if layout:
-        fig.tight_layout(w_pad=3.5, h_pad=3.5)
-    fig.canvas.draw()
-    boxes = {}
-    for a in fig.axes:
-        owner = a._colorbar.mappable.axes if hasattr(a, "_colorbar") else a          # a color bar belongs to the card of its chart
-        box = a.get_window_extent() if hasattr(a, "tile") else a.get_tightbbox().padded(9 * fig.dpi / 72)
-        boxes[owner] = Bbox.union([boxes[owner], box]) if owner in boxes else box
-    for a, b in boxes.items():
-        b = b.transformed(fig.transFigure.inverted())
-        fig.add_artist(FancyBboxPatch((b.x0, b.y0), b.width, b.height, boxstyle="round,pad=0,rounding_size=0.008", transform=fig.transFigure,
-                                      mutation_aspect=fig.get_figwidth() / fig.get_figheight(), fc=getattr(a, "tile", "white"), ec=LINE, lw=0.9, zorder=-5))
+        fig.tight_layout(w_pad=2)
+        if getattr(fig.axes[0].get_gridspec(), "wspace", None) == 0:
+            fig.subplots_adjust(wspace=0)
     if title:
-        top = max(b.transformed(fig.transFigure.inverted()).y1 for b in boxes.values())
-        fig.text(min(b.transformed(fig.transFigure.inverted()).x0 for b in boxes.values()), top + 0.14 / fig.get_figheight(), title, fontsize=12, fontweight="bold")
+        top = max(a.get_tightbbox().transformed(fig.transFigure.inverted()).y1 for a in fig.axes)
+        fig.text(0.5, top + 0.15 / fig.get_figheight(), title, fontsize=12.5, fontweight="bold", ha="center")
     plt.show()"""),
 code("""# the two emulators, the output that holds the grain yield, its factor to t/ha and the date of maturity
 EMU = {"DSSAT": cropemu.load("dssat-soybean-v3"), "AquaCrop": cropemu.load("aquacrop-soybean-v3")}
@@ -150,16 +150,16 @@ WEATHER = {{s: pd.read_csv(f"{{DATA}}/{{s}}_weather.csv.gz", index_col=0, parse_
 SOIL = {{s: pd.read_csv(f"{{DATA}}/{{s}}_soil.csv") for s in sites.index}}
 sites["maturity_group"] = [round(EMU["DSSAT"].typical_mg(p.lat), 1) for p in sites.itertuples()]
 sites"""),
-code("""fig, ax = plt.subplots(2, 3, figsize=(11, 5.4), sharey="row")
+code("""fig, ax = plt.subplots(2, 3, figsize=(11, 5.6), sharey="row", **SHARE)
 for (top, low), s in zip(ax.T, sites.index):
     w, month = WEATHER[s], WEATHER[s].index.month
     rain = w["rain"].groupby([w.index.year, month]).sum().groupby(level=1).mean()
-    top.bar(rain.index, rain, color=RAIN, width=0.75); panel(top, f"{s}, {sites.country[s]}", f"rain, mm/month · {rain.sum():,.0f} mm/year")
+    top.bar(rain.index, rain, color=LIGHT, width=0.8); panel(top, f"{s}, {sites.country[s]}", f"rain, mm/month · {rain.sum():,.0f} mm/year")
     tx, tn = (w[c].groupby(month).mean() for c in ("tmax", "tmin"))
     low.fill_between(tx.index, tn, tx, color=ORANGE, alpha=0.12, lw=0)
     for t, c, name in ((tx, ORANGE, "Tmax"), (tn, BLUE, "Tmin")):
         low.plot(t.index, t, color=c, lw=1.6, marker="o", ms=3.5, mfc="white", label=name)
-    low.axhline(0, color="#cdd5c6", lw=0.8); panel(low, "Temperature", "monthly mean, °C")
+    low.axhline(0, color=GRAY, lw=0.8); panel(low, "Temperature", "monthly mean, °C")
     for a in (top, low):
         a.set_xticks(range(1, 13), "JFMAMJJASOND"); a.axvline(int(sites.planting[s][:2]) + int(sites.planting[s][3:]) / 31 - 0.5, color=GREEN, ls="--", lw=1.1)
 ax[1, 0].legend(ncol=2, loc="lower center")
@@ -193,7 +193,7 @@ print("inputs outside the training data:", season.out_of_domain.iloc[0] or "none
 table = EMU["DSSAT"].describe().assign(value=season.outputs.iloc[0])
 table[table["level"] == "recommended"].head(12)"""),
 code("""curves = season.curves()
-look = {"leaf": ("Leaf area index", "m²/m²", GREEN), "biomass": ("Biomass", "kg/ha", AQUA), "grain": ("Grain", "kg/ha", BLUE), "stress": ("Water stress", "0 to 1", RED)}
+look = {"leaf": ("Leaf area index", "m²/m²", GREEN), "biomass": ("Biomass", "kg/ha", ORANGE), "grain": ("Grain", "kg/ha", BLUE), "stress": ("Water stress", "0 to 1", RED)}
 flowering, maturity = (season.outputs[c].iloc[0] for c in ("ADAT_dap", "MDAT_dap"))
 fig, ax = plt.subplots(1, len(curves), figsize=(11, 2.7))
 for a, (k, v) in zip(ax, curves.items()):
@@ -267,11 +267,11 @@ code("""def draw_dates(ax, s):
         ax.fill_between(x.index, x.p10, x.p90, color=COLOR[model], alpha=0.13, lw=0)
         ax.plot(x.index, x["median"], color=COLOR[model], lw=1.8, label=f"{model} emulator")
         o = best.loc[s, model]
-        ax.plot(o, x["median"][o], "o", color=COLOR[model], ms=6.5, mec="white", zorder=5)
-    ax.set_xticks(OFFSETS[::2], [day(s, o) for o in OFFSETS[::2]]); ax.set_ylim(0, None)
+        ax.plot(o, x["median"][o], "o", color=COLOR[model], ms=6.5, mec=INK, mew=0.6, zorder=5)
+    ax.set_xticks(OFFSETS[::2], [day(s, o) for o in OFFSETS[::2]]); ax.set(xlim=(-36, 36), ylim=(0, None))
 
 
-fig, ax = plt.subplots(3, 3, figsize=(11, 8), sharey="row", height_ratios=[1.5, 1, 1])
+fig, ax = plt.subplots(3, 3, figsize=(11, 8.6), sharey="row", height_ratios=[1.5, 1, 1], **SHARE)
 for j, s in enumerate(sites.index):
     draw_dates(ax[0, j], s); panel(ax[0, j], f"{s}, {sites.country[s]}", "yield, t/ha · median and 10-90 % of 30 years")
     for k, model in enumerate(EMU):
@@ -279,16 +279,15 @@ for j, s in enumerate(sites.index):
         ax[2, j].plot(OFFSETS, dates.loc[(model, s)].maturity, color=COLOR[model], lw=1.8)
     panel(ax[1, j], "Risk", "% of years below the 20th percentile of the place"); panel(ax[2, j], "Cycle length", "median days from sowing to maturity")
     for a in ax[1:, j]:
-        a.set_xticks(OFFSETS[::2], [day(s, o) for o in OFFSETS[::2]])
+        a.set_xlim(-36, 36); a.set_xticks(OFFSETS[::2], [day(s, o) for o in OFFSETS[::2]])
 ax[0, 0].legend(loc="lower left", ncol=2)
 show(fig, "When to sow? (dot: highest median of each model)")"""),
 code("""# every season of the choice: one cell per year and date, as in the web app
-fig, ax = plt.subplots(1, 3, figsize=(11, 5))
+fig, ax = plt.subplots(1, 3, figsize=(11, 6.4))
 for a, s in zip(ax, sites.index):
     z = grid[(grid.model == "DSSAT") & (grid.site == s)].pivot(index="year", columns="offset", values="yield")
-    im = a.pcolormesh(OFFSETS, z.index, z, cmap="Greens", vmin=0, vmax=6.5, edgecolor="white", lw=0.6); a.grid(False)
-    a.set_xticks(OFFSETS[::2], [day(s, o) for o in OFFSETS[::2]]); panel(a, f"{s}, {sites.country[s]}", "DSSAT yield, t/ha")
-    fig.colorbar(im, ax=a, orientation="horizontal", pad=0.09, aspect=35)
+    heat(a, z, "YlGnBu", vmin=0, vmax=6.5, size=7.5)
+    a.set_xticks(range(0, len(OFFSETS), 2), [day(s, o) for o in OFFSETS[::2]]); a.set_yticks(range(0, 30, 2), z.index[::2]); panel(a, f"{s}, {sites.country[s]}", "DSSAT yield, t/ha")
 show(fig, "Yield by year and sowing date: is a poor year poor on every date?")"""),
 md("""**How to read it.** Look first at whether the two models agree, and whether the highest median is at the edge of the window: then the
 optimum may be outside it, and the result says only in which direction the yield rises. Where they point to different dates, the
@@ -389,11 +388,11 @@ def draw_season(ax, s):
         ax.fill_between(r.date, r.low, r.high, color=c, alpha=0.13, lw=0)
         ax.plot(r.date, r.expected, color=c, lw=1.8, label=model)
         ax.plot(r.date, r.no_stress, color=c, lw=1, ls=":")
-        ax.plot(SOWN[s] + pd.Timedelta(days=int(FINAL[(model, s)].maturity)), FINAL[(model, s)]["yield"], "D", color=c, ms=6.5, mec="white", zorder=5)
+        ax.plot(SOWN[s] + pd.Timedelta(days=int(FINAL[(model, s)].maturity)), FINAL[(model, s)]["yield"], "D", color=c, ms=6.5, mec=INK, mew=0.6, zorder=5)
     ax.set_ylim(0, None); months(ax)
 
 
-fig, ax = plt.subplots(1, 3, figsize=(11, 3.4), sharey=True)
+fig, ax = plt.subplots(1, 3, figsize=(11, 3.4), sharey=True, **SHARE)
 for a, s in zip(ax, sites.index):
     draw_season(a, s); panel(a, f"{s}, sown on {SOWN[s].day} {SOWN[s]:%b %Y}", "expected yield, t/ha · 80 % band")
 ax[1].legend(loc="lower right", ncol=2)
@@ -422,9 +421,9 @@ code("""def dashboard(s, model="DSSAT", today=None):
     a.fill_between(r.date, r.low, r.high, color=c, alpha=0.14, lw=0, label="80 % range (scenarios + emulator error)")
     a.fill_between(r.date, r.expected, r.no_stress, where=r.no_stress > r.expected, color=RED, alpha=0.16, lw=0, label="yield gap")
     a.plot(r.date, r.no_stress, color=GRAY, ls="--", lw=1.3, label="no water stress")
-    a.plot(r.date, r.expected, color=c, lw=2, marker="o", ms=5, mec="white", label="rainfed (median)")
+    a.plot(r.date, r.expected, color=c, lw=2, marker="o", ms=5, mec=INK, mew=0.6, label="rainfed (median)")
     if today is None:
-        a.plot(sown + pd.Timedelta(days=int(FINAL[(model, s)].maturity)), FINAL[(model, s)]["yield"], "D", color=VIOLET, ms=7, mec="white", zorder=5, label="crop model, weather of the season")
+        a.plot(sown + pd.Timedelta(days=int(FINAL[(model, s)].maturity)), FINAL[(model, s)]["yield"], "D", color=PURPLE, ms=7, mec=INK, mew=0.6, zorder=5, label="crop model, weather of the season")
     a.set_ylim(0, None); a.set_xlim(sown - pd.Timedelta(days=2), when[-1]); months(a); a.legend(ncol=5, loc="lower left", fontsize=7.5)
     panel(a, "Expected yield along the season", "t/ha · each point: weather known up to that day, then each past year")
 
@@ -452,27 +451,26 @@ water is being lost to the crop; if it falls without that distance, the cause is
 temperature or radiation.
 
 ### Figure of the article"""),
-code("""with plt.rc_context({"figure.facecolor": "white", "font.size": 8}):
-    fig, ax = plt.subplots(2, 3, figsize=(7.4, 5.2), sharey=True)
+code("""with plt.rc_context({"font.size": 9, "xtick.labelsize": 8.5, "ytick.labelsize": 8.5}):
+    fig, ax = plt.subplots(2, 3, figsize=(7.2, 5.1), sharey="row", gridspec_kw={"wspace": 0, "hspace": 0.3})
     for j, s in enumerate(sites.index):
         draw_dates(ax[0, j], s); draw_season(ax[1, j], s)
         for model in EMU:
             x = sim.loc[(model, s)]
-            ax[0, j].plot(x.index, x, color=COLOR[model], lw=1.1, ls="--", label=f"{model} crop model")
-        ax[0, j].set_title(f"({'abc'[j]}) {s}, {sites.country[s]}", fontsize=8.5, loc="left")
-        ax[1, j].set_title(f"({'def'[j]}) {s}, sown on {SOWN[s].day} {SOWN[s]:%b}", fontsize=8.5, loc="left")
-        for a in ax[:, j]:
-            a.tick_params(labelsize=7.5)
-    ax[0, 0].set_ylim(0, max(dates.p90.max(), max(r.high.max() for r in SEASON.values())) * 1.03)
-    for a in ax[:, 0]:
-        a.set_ylabel("Yield (t ha$^{-1}$)", fontsize=8.5)
-    h, l = ax[0, 0].get_legend_handles_labels(); fig.legend(h, l, loc="lower center", ncol=4, fontsize=8)
-    fig.tight_layout(rect=(0, 0.045, 1, 0.965), h_pad=3.2)
-    left = ax[0, 0].get_tightbbox().transformed(fig.transFigure.inverted()).x0
-    for a, title in ((ax[0, 0], "Decision: yield by sowing date, 1994-2023"), (ax[1, 0], "Monitoring: expected yield along the 2024 season")):
-        fig.text(left, a.get_position().y1 + 0.052, title, fontsize=9.5, fontweight="bold")
+            ax[0, j].plot(x.index, x, color=COLOR[model], lw=1.2, ls=(0, (5, 3)))
+        ax[0, j].text(0.04, 0.96, f"({'abc'[j]}) {s}", transform=ax[0, j].transAxes, va="top", fontsize=9.5, fontweight="bold")
+        ax[1, j].text(0.04, 0.96, f"({'def'[j]}) {s}, {SOWN[s].day} {SOWN[s]:%b}", transform=ax[1, j].transAxes, va="top", fontsize=9.5, fontweight="bold")
+        ax[0, j].set_xticks([-28, 0, 28], [day(s, o) for o in (-28, 0, 28)])
+    ax[0, 0].set_ylim(0, 7.4); ax[1, 0].set_ylim(0, 7.4)
+    ax[0, 0].set_ylabel("Yield (t ha$^{\\mathbf{-1}}$)", fontsize=9.5); ax[1, 0].set_ylabel("Expected yield (t ha$^{\\mathbf{-1}}$)", fontsize=9.5)
+    ax[0, 1].set_xlabel("Sowing date", fontsize=9.5, labelpad=2); ax[1, 1].set_xlabel("Date in the 2024 season", fontsize=9.5)
+    line = lambda label, **k: plt.Line2D([], [], label=label, **k)
+    fig.legend(handles=[line("DSSAT", color=BLUE, lw=1.8), line("AquaCrop", color=ORANGE, lw=1.8), line("Crop model", color="#444444", lw=1.2, ls=(0, (5, 3))),
+                        line("Highest median", color="#444444", marker="o", ls="", mec=INK), line("No water stress", color="#444444", lw=1.2, ls=":"),
+                        line("Crop model, final", color="#444444", marker="D", ls="", mec=INK)], loc="upper center", bbox_to_anchor=(0.51, 0.965), ncol=6,
+               fontsize=8.5, handletextpad=0.4, columnspacing=1.2, handlelength=1.8)
     if os.environ.get("CROPEMU_FIGURE"):
-        fig.savefig(os.environ["CROPEMU_FIGURE"], dpi=400)
+        fig.savefig(os.environ["CROPEMU_FIGURE"], dpi=400, bbox_inches="tight", pad_inches=0.05)
     plt.show()"""),
 
 md("""# What else can be done
@@ -491,10 +489,10 @@ fig, ax = plt.subplots(1, 3, figsize=(11, 3.7))
 for a, s in zip(ax, sites.index):
     d = sowing_dates(s, PAST)
     z = np.array([pd.Series(simulate("DSSAT", s, [x[2] for x in d], shift=k).outputs["HWAM"].to_numpy() / 1000).groupby([x[0] for x in d]).median() for k in SHIFT])
-    im = a.pcolormesh(range(len(OFFSETS)), range(5), z, cmap="Greens", edgecolor="white", lw=1.2); a.grid(False)
-    i, j = np.unravel_index(z.argmax(), z.shape); a.plot(j, i, "*", color=ORANGE, ms=14, mec="white")
+    heat(a, z, "YlGnBu", "{:.2f}", 7.5)
+    i, j = np.unravel_index(z.argmax(), z.shape); a.plot(j, i + 0.33, "*", color=RED, ms=9, mec=INK, mew=0.6)
     a.set_xticks(range(0, len(OFFSETS), 2), [day(s, o) for o in OFFSETS[::2]]); a.set_yticks(range(5), [f"{sites.maturity_group[s] + k:.1f}" for k in SHIFT])
-    panel(a, f"{s}: highest {z.max():.2f} t/ha", "maturity group by sowing date, t/ha"); fig.colorbar(im, ax=a, orientation="horizontal", pad=0.13, aspect=35)
+    panel(a, f"{s}: highest {z.max():.2f} t/ha", "maturity group by sowing date, t/ha")
 show(fig, "Median DSSAT yield, 1994-2023 (star: highest)")"""),
 
 md("""<a id="8"></a>
@@ -513,11 +511,11 @@ for model in EMU:
         rows.append(pd.DataFrame({"model": model, "site": s, "year": list(PAST), "rainfed": rf, "gap": np.clip(wet - rf, 0, None)}))
 water = pd.concat(rows, ignore_index=True)
 
-fig, ax = plt.subplots(1, 3, figsize=(11, 3.1), sharey=True)
+fig, ax = plt.subplots(1, 3, figsize=(11, 3.1), sharey=True, **SHARE)
 for a, s in zip(ax, sites.index):
     x = water[(water.model == "DSSAT") & (water.site == s)]
     a.fill_between(x.year, x.rainfed, x.rainfed + x.gap, color=RED, alpha=0.18, lw=0, label="yield gap"); a.plot(x.year, x.rainfed + x.gap, color=GRAY, ls="--", lw=1.2, label="no water stress")
-    a.plot(x.year, x.rainfed, color=BLUE, lw=1.8, marker="o", ms=4, mec="white", label="rainfed"); panel(a, s, "DSSAT yield by year, t/ha")
+    a.plot(x.year, x.rainfed, color=BLUE, lw=1.8, marker="o", ms=4, mec=INK, mew=0.6, label="rainfed"); panel(a, s, "DSSAT yield by year, t/ha")
 ax[0].set_ylim(0, None); ax[2].legend(ncol=3, loc="lower center", fontsize=7.5)
 show(fig, "What the lack of water costs, usual planting day")
 g = water.groupby(["site", "model"])["gap"]
@@ -530,8 +528,8 @@ The population is part of the cultivar dictionary (`population`, plants/m², tra
 
 *In the web app: field **Plant population** in the sidebar.*"""),
 code("""POPULATION = [15, 20, 25, 30, 35, 40, 45, 50]
-SITE_COLOR = dict(zip(sites.index, (AQUA, VIOLET, YELLOW)))
-fig, ax = plt.subplots(1, 2, figsize=(11, 3.1), sharey=True)
+SITE_COLOR = dict(zip(sites.index, (GREEN, PURPLE, YELLOW)))
+fig, ax = plt.subplots(1, 2, figsize=(11, 3.1), sharey=True, **SHARE)
 for a, model in zip(ax, EMU):
     col, factor = YIELD[model]
     for s in sites.index:
@@ -560,9 +558,9 @@ for model in EMU:
             rows.append((model, s, name, simulate(model, s, d, **o).outputs[col].median() * factor))
 climate = pd.DataFrame(rows, columns=["model", "site", "scenario", "yield"]).pivot(index=["model", "site"], columns="scenario", values="yield")[list(CLIMATE)]
 change = 100 * climate.div(climate["observed"], axis=0) - 100
-fig, ax = plt.subplots(1, 2, figsize=(11, 3.3), sharey=True)
+fig, ax = plt.subplots(1, 2, figsize=(11, 3.3), sharey=True, **SHARE)
 for a, model in zip(ax, EMU):
-    for k, (name, color) in enumerate(zip(list(CLIMATE)[1:], (ORANGE, RAIN, VIOLET))):
+    for k, (name, color) in enumerate(zip(list(CLIMATE)[1:], (ORANGE, YELLOW, PURPLE))):
         a.bar(np.arange(3) + (k - 1) * 0.26, change.loc[model].loc[sites.index, name], width=0.23, color=color, label=name)
     a.axhline(0, color=NAVY, lw=0.8); a.set_xticks(range(3), sites.index); panel(a, model, "change in the median yield, %")
 ax[0].legend(loc="best", fontsize=7.5); show(fig, "The same 30 years in another climate")
@@ -574,9 +572,7 @@ for a, s in zip(ax, sites.index):
     d = [x[2] for x in sowing_dates(s, PAST, [0])]
     z = np.array([[simulate("DSSAT", s, d, dt=t, co2=c).outputs["HWAM"].median() for c in CO2] for t in WARMING]) / 1000
     z = 100 * z / climate.loc[("DSSAT", s), "observed"] - 100
-    a.pcolormesh(range(5), range(5), z, cmap="RdBu", vmin=-50, vmax=50, edgecolor="white", lw=1.5); a.grid(False)
-    for (i, j), v in np.ndenumerate(z):
-        a.text(j, i, f"{v:+.0f}", ha="center", va="center", fontsize=8, color="white" if abs(v) > 32 else NAVY)
+    heat(a, z, "RdBu", "{:+.0f}", 9.5, vmin=-50, vmax=50)
     a.set_xticks(range(5), CO2); a.set_yticks(range(5), [f"+{t} °C" for t in WARMING]); a.set_xlabel("CO$_2$ (ppm)"); panel(a, s, "change in the median yield, %")
 show(fig, "Warming and CO$_2$ together, DSSAT emulator")"""),
 
@@ -591,7 +587,7 @@ depends more on that trait at that place, which helps to choose what to measure 
 code("""TRAITS = {"CSDL": "critical day length", "LFMAX": "max. leaf photosynthesis", "SFDUR": "seed filling duration", "FL-SD": "flowering to first seed",
           "SD-PM": "first seed to maturity", "SDPDV": "seeds per pod", "WTPSD": "max. seed weight"}
 DOMAIN = EMU["DSSAT"].card["domain"]
-fig, ax = plt.subplots(1, 3, figsize=(11, 3.3), sharey=True)
+fig, ax = plt.subplots(1, 3, figsize=(11, 3.3), sharey=True, **SHARE)
 for a, s in zip(ax, sites.index):
     p, d, c0 = sites.loc[s], [x[2] for x in sowing_dates(s, PAST, [0])], cultivar("DSSAT", s)
     run = lambda c: EMU["DSSAT"].predict(WEATHER[s], lat=p.lat, elev=p.elev, soil=SOIL[s], sowing=d, cultivar=c).outputs["HWAM"].median()
@@ -633,13 +629,13 @@ print(f"yield RMSE in the check seasons: {np.sqrt(((default['HWAM'].to_numpy() /
 calibrated = emu.predict_inputs(X.assign(**emu.cultivar(mg=chosen[0], LFMAX=chosen[1]))).outputs
 fig, ax = plt.subplots(1, 3, figsize=(11, 3.3), width_ratios=[1.35, 1, 1])
 z = (score["yield, fit"] / 0.25 + score["maturity, fit"] / 2).unstack()
-im = ax[0].pcolormesh(z.columns, z.index, z, cmap="Greens_r", vmax=float(z.quantile(0.6).median())); ax[0].grid(False); fig.colorbar(im, ax=ax[0])
-ax[0].plot(chosen[1], chosen[0], "*", color=ORANGE, ms=14, mec="white", label="found"); ax[0].plot(1.12, 7.1, "o", mfc="none", mec=RED, ms=10, label="hidden"); ax[0].legend()
+im = ax[0].pcolormesh(z.columns, z.index, z, cmap="YlGnBu_r", vmax=float(z.quantile(0.6).median())); ax[0].grid(False); fig.colorbar(im, ax=ax[0])
+ax[0].plot(chosen[1], chosen[0], "*", color=ORANGE, ms=14, mec=INK, mew=0.6, label="found"); ax[0].plot(1.12, 7.1, "o", mfc="none", mec=RED, ms=10, label="hidden"); ax[0].legend()
 panel(ax[0], "Error of every candidate", "maturity group by LFMAX · dark: better fit")
 for a, col, obs, f, title in ((ax[1], "HWAM", yield_obs, 1000, "Yield"), (ax[2], "MDAT_dap", maturity_obs, 1, "Maturity")):
-    for out, color, name in ((default, GRAY, "default cultivar"), (calibrated, BLUE, "calibrated")):
-        a.plot(obs[test], out[col].to_numpy()[test] / f, "o", color=color, ms=6, mec="white", label=name)
-    lim = [min(a.get_xlim()[0], a.get_ylim()[0]), max(a.get_xlim()[1], a.get_ylim()[1])]; a.plot(lim, lim, color="#cdd5c6", lw=1, zorder=0)
+    for out, color, name in ((default, YELLOW, "default cultivar"), (calibrated, BLUE, "calibrated")):
+        a.plot(obs[test], out[col].to_numpy()[test] / f, "o", color=color, ms=6, mec=INK, mew=0.6, label=name)
+    lim = [min(a.get_xlim()[0], a.get_ylim()[0]), max(a.get_xlim()[1], a.get_ylim()[1])]; a.plot(lim, lim, color=GRAY, lw=1, zorder=0)
     panel(a, title, ("t/ha" if f > 1 else "days") + " · simulated by observed, check seasons")
 ax[1].legend(fontsize=7.5); show(fig, "Calibration with synthetic observations")"""),
 
@@ -664,13 +660,10 @@ for point, w in map_weather.groupby("id"):
     rows.append((lat, lon, y.median(), 100 * (y < LOW).mean()))
 region = pd.DataFrame(rows, columns=["lat", "lon", "yield", "risk"])
 fig, ax = plt.subplots(1, 2, figsize=(11, 4))
-for a, c, cmap, title, unit in ((ax[0], "yield", "Greens", "Median yield", "t/ha"), (ax[1], "risk", "Reds", "Risk", f"% of years below {LOW} t/ha")):
+for a, c, cmap, title, unit in ((ax[0], "yield", "YlGnBu", "Median yield", "t/ha"), (ax[1], "risk", "YlOrRd", "Risk", f"% of years below {LOW} t/ha")):
     z = region.pivot(index="lat", columns="lon", values=c)
-    im = a.pcolormesh(z.columns, z.index, z, cmap=cmap, edgecolor="white", lw=1.5); a.grid(False); a.set_aspect("equal")
-    lim = im.get_clim()
-    for lat, lon, v in region[["lat", "lon", c]].to_numpy():
-        a.text(lon, lat, f"{v:.1f}" if c == "yield" else f"{v:.0f}", ha="center", va="center", fontsize=8.5, color="white" if v > lim[0] + 0.6 * (lim[1] - lim[0]) else NAVY)
-    a.set_xticks(z.columns, [f"{-x:.0f}°W" for x in z.columns]); a.set_yticks(z.index, [f"{-y:.1f}°S" for y in z.index]); panel(a, title, unit)
+    heat(a, z, cmap, "{:.1f}" if c == "yield" else "{:.0f}", 9.5); a.set_aspect("equal")
+    a.set_xticks(range(z.shape[1]), [f"{-x:.0f}°W" for x in z.columns]); a.set_yticks(range(z.shape[0]), [f"{-y:.1f}°S" for y in z.index]); panel(a, title, unit)
 show(fig, "Paraná, Brazil, and its borders: soybean sown on 31 October, 2004-2023, DSSAT emulator")"""),
 
 md("""<a id="14"></a>

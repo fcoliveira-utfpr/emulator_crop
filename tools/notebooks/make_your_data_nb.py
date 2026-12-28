@@ -8,6 +8,9 @@ from pathlib import Path
 
 import nbformat as nbf
 
+sys.path.insert(0, str(Path(__file__).parent))
+from style import STYLE
+
 md, code = nbf.v4.new_markdown_cell, nbf.v4.new_code_cell
 
 cells = [
@@ -56,12 +59,7 @@ import matplotlib.pyplot as plt
 from cropemu.io import write_templates, read_sites, read_weather, read_soils, read_seasons
 from cropemu.weather import check
 
-SERIES = ["#2a78d6", "#eb6834", "#1baf7a", "#eda100", "#e87ba4", "#008300", "#6250d6", "#e34948"]
-plt.rcParams.update({"axes.spines.top": False, "axes.spines.right": False, "axes.grid": True,
-                     "grid.color": "0.9", "grid.linewidth": 0.6, "axes.edgecolor": "0.6",
-                     "axes.titlesize": 10, "axes.labelsize": 9, "xtick.labelsize": 8, "ytick.labelsize": 8,
-                     "legend.fontsize": 8, "legend.frameon": False, "figure.dpi": 110,
-                     "axes.prop_cycle": plt.cycler(color=SERIES)})
+""" + STYLE + """
 print("cropemu", cropemu.__version__)"""),
 md("""## 1. The spreadsheet templates
 
@@ -145,10 +143,10 @@ for k, farm in enumerate(["Fazenda A", "Fazenda E", "Fazenda H"]):
     w = weather[farm]
     ax = fig.add_subplot(gs[0, k + 1])
     rain = w["rain"].groupby([w.index.year, w.index.month]).sum().groupby(level=1).mean()
-    ax.bar(rain.index, rain, color="#86b6ef", width=0.7)
+    ax.bar(rain.index, rain, color="#9dbcdb", width=0.7)
     ax2 = ax.twinx()
     m = w.groupby(w.index.month)[["tmax", "tmin"]].mean()
-    ax2.plot(m.index, m["tmax"], color="#eb6834", lw=2); ax2.plot(m.index, m["tmin"], color="#2a78d6", lw=2)
+    ax2.plot(m.index, m["tmax"], color="#ee7d1c", lw=2); ax2.plot(m.index, m["tmin"], color="#4f7cac", lw=2)
     ax2.set_ylim(5, 38); ax2.grid(False)
     ax.set(title=f"{farm}: {w['rain'].resample('YS').sum().mean():.0f} mm/year", xlabel="month", ylabel="rain (mm/month)")
     ax.set_xticks(range(1, 13, 2))
@@ -160,7 +158,7 @@ ax.set(xlabel="available water in 2 m (mm)", title="soil water (E: measured limi
 ax = fig.add_subplot(gs[1, 2:])
 order = list(sites.index)
 ax.boxplot([seasons.loc[seasons["site"] == f, "obs_yield"].dropna() for f in order],
-           showfliers=False, patch_artist=True, boxprops=dict(facecolor="#d6e6fa", color="0.4"), medianprops=dict(color="k"))
+           showfliers=False, patch_artist=True, boxprops=dict(facecolor="#c5d4e5", color="0.4"), medianprops=dict(color="k"))
 ax.set_xticks(range(1, len(order) + 1), [f.split()[-1] for f in order])
 ax.set(ylabel="observed yield (kg/ha)", title="observed yields by farm")
 fig.tight_layout(); plt.show()"""),
@@ -168,7 +166,10 @@ md("""## 4. Predicting every season
 
 The cultivar of each season comes from its maturity group (`emu.cultivar(mg=...)`, the default
 coefficients). The seasons of a farm, cultivar and water regime share one call; the inputs are kept
-for the calibration (section 6)."""),
+for the calibration (section 6).
+
+Times depend on the computer. The ones below were measured on a two-core laptop (Intel Core i5-7360U)
+with other programs running; an earlier run of this notebook was four to seven times faster."""),
 code("""def predict_all(emu, seasons, cultivars=None, family_out=("HWAM", "ADAT_dap", "MDAT_dap"), **kw):
     \"\"\"Predict every season; returns (outputs, inputs, out-of-domain flags) aligned with ``seasons``.\"\"\"
     outs, ins, ood = [], [], []
@@ -203,8 +204,8 @@ fig, axes = plt.subplots(1, 3, figsize=(15, 4.4))
 for ax, (o, p, lab) in zip(axes, [("obs_yield", "yield", "yield (kg/ha)"), ("obs_flowering", "flowering", "flowering (DAS)"),
                                    ("obs_maturity", "maturity", "maturity (DAS)")]):
     d = seasons[[o, p]].dropna()
-    hb = ax.hexbin(d[o], d[p], gridsize=40, cmap="Blues", mincnt=1, bins="log")
-    lim = [d.min().min(), d.max().max()]; ax.plot(lim, lim, color="0.3", lw=1)
+    hb = ax.hexbin(d[o], d[p], gridsize=40, cmap="turbo", mincnt=1, bins="log")
+    lim = [d.min().min(), d.max().max()]; ax.plot(lim, lim, color="#111111", lw=1, ls="--")
     sc = scores(d[o], d[p])
     ax.set(xlabel="observed", ylabel="emulated (default cultivar)", title=f"{lab}\\nRMSE {sc['RMSE']:.0f}, bias {sc['bias']:+.0f}, n {sc['n']:.0f}")
 fig.suptitle("before calibration: default coefficients of each maturity group", y=1.03)
@@ -269,8 +270,8 @@ for i, (cv, (m, e)) in enumerate(curves.items()):
 ax.set(xlabel="maturity group", ylabel="RMSE of the dates (days)", title="step 1 (dotted: chosen; thick: hidden truth)", ylim=(0, 15)); ax.legend()
 for ax, (p, lab) in zip(axes[1:], [("yield", "default cultivar"), ("yield_cal", "calibrated cultivar")]):
     d = ev[["obs_yield", p]].dropna()
-    ax.hexbin(d["obs_yield"], d[p], gridsize=40, cmap="Blues", mincnt=1, bins="log")
-    lim = [0, d.max().max()]; ax.plot(lim, lim, color="0.3", lw=1)
+    ax.hexbin(d["obs_yield"], d[p], gridsize=40, cmap="turbo", mincnt=1, bins="log")
+    lim = [0, d.max().max()]; ax.plot(lim, lim, color="#111111", lw=1, ls="--")
     sc = scores(d["obs_yield"], d[p])
     ax.set(xlabel="observed yield 2014-2023 (kg/ha)", ylabel="emulated", title=f"evaluation, {lab}\\nRMSE {sc['RMSE']:.0f}, bias {sc['bias']:+.0f}")
 fig.tight_layout(); plt.show()
@@ -301,7 +302,7 @@ p10 = win.groupby(["site", "offset"])["yield"].quantile(0.1).unstack()
 labels = [(pd.Timestamp("2001-09-15") + pd.Timedelta(days=int(o))).strftime("%d %b") for o in offsets]
 fig, axes = plt.subplots(1, 2, figsize=(15, 4.2))
 for ax, (tab, title) in zip(axes, [(med, "median yield (kg/ha)"), (p10, "bad year: 10th percentile (kg/ha)")]):
-    im = ax.imshow(tab.to_numpy(), aspect="auto", cmap="YlGn")
+    im = ax.imshow(tab.to_numpy(), aspect="auto", cmap="YlGnBu")
     ax.set_yticks(range(len(tab)), [f.split()[-1] for f in tab.index]); ax.set_xticks(range(0, len(offsets), 2), labels[::2])
     best = tab.to_numpy().argmax(axis=1)
     ax.scatter(best, range(len(tab)), marker="*", color="k", s=60)
@@ -345,8 +346,8 @@ f.plot.bar(ax=axes[0], color=["0.6", SERIES[0], SERIES[1]], rot=0, width=0.8)
 axes[0].legend(["observed", "DSSAT emulator (calibrated)", "AquaCrop emulator (cycle from observations)"])
 axes[0].set(ylabel="mean yield (kg/ha)", xlabel="farm", title="mean yield by farm")
 d = ev[["obs_maturity", "maturity_aq"]].dropna()
-axes[1].hexbin(d["obs_maturity"], d["maturity_aq"], gridsize=30, cmap="Oranges", mincnt=1, bins="log")
-lim = [d.min().min(), d.max().max()]; axes[1].plot(lim, lim, color="0.3", lw=1)
+axes[1].hexbin(d["obs_maturity"], d["maturity_aq"], gridsize=30, cmap="turbo", mincnt=1, bins="log")
+lim = [d.min().min(), d.max().max()]; axes[1].plot(lim, lim, color="#111111", lw=1, ls="--")
 sc = scores(d["obs_maturity"], d["maturity_aq"])
 axes[1].set(xlabel="observed maturity 2014-2023 (DAS)", ylabel="AquaCrop emulator", title=f"maturity, RMSE {sc['RMSE']:.1f} d")
 fig.tight_layout(); plt.show()"""),

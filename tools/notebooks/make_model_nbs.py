@@ -6,6 +6,7 @@ import nbformat as nbf
 
 sys.path.insert(0, str(Path(__file__).parent))
 from own_data_cells import cells as own_data_cells
+from style import STYLE
 
 md, code = nbf.v4.new_markdown_cell, nbf.v4.new_code_cell
 
@@ -106,14 +107,8 @@ from cropemu.weather import fetch, fill_gaps
 from cropemu.soil import soilgrids, hydraulics
 
 print("cropemu", cropemu.__version__, "| emulators:", cropemu.available())"""),
-code(f"""# figure style: recessive axes, fixed colour order
-SERIES = ["#2a78d6", "#eb6834", "#1baf7a", "#eda100", "#e87ba4", "#008300", "#6250d6", "#e34948"]
-LEVEL_COLOR = {{"recommended": "#0ca30c", "caution": "#fab219", "not recommended": "#d03b3b"}}
-plt.rcParams.update({{"axes.spines.top": False, "axes.spines.right": False, "axes.grid": True,
-                     "grid.color": "0.9", "grid.linewidth": 0.6, "axes.edgecolor": "0.6",
-                     "axes.titlesize": 10, "axes.labelsize": 9, "xtick.labelsize": 8, "ytick.labelsize": 8,
-                     "legend.fontsize": 8, "legend.frameon": False, "figure.dpi": 110,
-                     "axes.prop_cycle": plt.cycler(color=SERIES)}})
+code(f"""# look of the charts
+{STYLE}
 
 YLD, MAT, FLO, ET, RAIN, BIO = {c['yld']!r}, {c['mat']!r}, {c['flo']!r}, {c['et']!r}, {c['rain']!r}, {c['bio']!r}
 LEAF = {c['leaf']!r}
@@ -141,12 +136,12 @@ fig, ax = plt.subplots(figsize=(7, 0.19 * len(d) + 1))
 y = np.arange(len(d))
 ax.hlines(y, 0, d["r2"].clip(lower=0), color="0.85", lw=1)
 ax.scatter(d["r2"].clip(lower=0), y, s=36, color=[LEVEL_COLOR.get(l, "0.6") for l in d["level"]],
-           edgecolor="white", linewidth=1, zorder=3)
+           edgecolor="#111111", linewidth=0.5, zorder=3)
 ax.set_yticks(y, [f"{i}  ({u})" if u else i for i, u in zip(d.index, d["unit"])], fontsize=7)
 ax.set(xlim=(0, 1.02), xlabel="R² in the spatial block validation", title="Outputs and acceptance level")
 ax.grid(axis="y", visible=False)
 ax.legend([plt.Line2D([], [], ls="", marker="o", color=v) for v in LEVEL_COLOR.values()], list(LEVEL_COLOR),
-          loc="lower right", frameon=True)
+          loc="lower left", facecolor="white", framealpha=1, frameon=True, edgecolor="none")
 plt.show()
 print(d["level"].value_counts().to_string())"""),
 md("""**Training domain.** The card stores the range of every input (min-max and 0.5-99.5 %).
@@ -157,7 +152,7 @@ fig, axes = plt.subplots(1, len(show), figsize=(1.25 * len(show), 3))
 for ax, k in zip(axes, show):
     r = dom.loc[k]
     ax.vlines(0, r["min"], r["max"], color="0.8", lw=6)
-    ax.vlines(0, r["q005"], r["q995"], color="#2a78d6", lw=6)
+    ax.vlines(0, r["q005"], r["q995"], color="#4f7cac", lw=6)
     ax.set(title=k, xticks=[]); ax.tick_params(labelsize=7); ax.grid(False)
 fig.suptitle("training range of some inputs (grey: min-max, blue: 0.5-99.5 %)", y=1.02)
 fig.tight_layout(); plt.show()"""),
@@ -174,20 +169,20 @@ code("""fig, axes = plt.subplots(1, 3, figsize=(13, 3.6), gridspec_kw={"width_ra
 m = weather.groupby(weather.index.month).agg({"tmax": "mean", "tmin": "mean"})
 rain = weather["rain"].groupby([weather.index.year, weather.index.month]).sum().groupby(level=1).mean()
 ax = axes[0]
-ax.bar(rain.index, rain, color="#86b6ef", width=0.7)
+ax.bar(rain.index, rain, color="#9dbcdb", width=0.7)
 ax.set(xlabel="month", ylabel="rain (mm/month)", title="climate 1984-2025: rain")
 ax.set_xticks(range(1, 13))
 ax = axes[1]
-ax.fill_between(m.index, m["tmin"], m["tmax"], color="#eb6834", alpha=0.25, lw=0)
-ax.plot(m.index, m["tmax"], color="#eb6834", lw=2, label="mean Tmax")
-ax.plot(m.index, m["tmin"], color="#2a78d6", lw=2, label="mean Tmin")
+ax.fill_between(m.index, m["tmin"], m["tmax"], color="#ee7d1c", alpha=0.25, lw=0)
+ax.plot(m.index, m["tmax"], color="#ee7d1c", lw=2, label="mean Tmax")
+ax.plot(m.index, m["tmin"], color="#4f7cac", lw=2, label="mean Tmin")
 ax.set(xlabel="month", ylabel="°C", title="temperature"); ax.legend(); ax.set_xticks(range(1, 13))
 ax = axes[2]
 mid = (hyd["top"] + hyd["bottom"]) / 2
-for col, lab, colr in (("ll", "wilting point (1500 kPa)", "#e34948"), ("dul", "field capacity", "#2a78d6"),
+for col, lab, colr in (("ll", "wilting point (1500 kPa)", "#e0282b"), ("dul", "field capacity", "#4f7cac"),
                        ("sat", "saturation", "0.5")):
     ax.plot(hyd[col], mid, marker="o", color=colr, lw=2, label=lab)
-ax.fill_betweenx(mid, hyd["ll"], hyd["dul"], color="#2a78d6", alpha=0.15, lw=0)
+ax.fill_betweenx(mid, hyd["ll"], hyd["dul"], color="#4f7cac", alpha=0.15, lw=0)
 ax.invert_yaxis(); ax.set(xlabel="water content (cm³/cm³)", ylabel="depth (cm)", title="soil water (shaded: available)")
 ax.legend(loc="lower left")
 fig.tight_layout(); plt.show()
@@ -221,7 +216,7 @@ code("""res_irr = emu.predict(weather, lat=LAT, elev=ELEV, soil=soil, sowing=REF
 PANELS = [("leaf", 1.0, LEAF), ("biomass", BIO_T, "biomass (t/ha)"), ("grain", TO_T, "grain (t/ha)"),
           ("stress", 1.0, "water stress (0-1)")]
 fig, axes = plt.subplots(1, 4, figsize=(14, 3.2))
-for r, lab, ls, colr in ((res, "rainfed", "-", "#2a78d6"), (res_irr, "no water stress", "--", "0.5")):
+for r, lab, ls, colr in ((res, "rainfed", "-", "#4f7cac"), (res_irr, "no water stress", "--", "0.5")):
     cv_ = r.curves()
     for ax, (k, scale, ylab) in zip(axes, PANELS):
         s = cv_[k].iloc[0] * scale
@@ -245,25 +240,25 @@ o[["yield_t", "yield_irrigated_t", MAT, ET, RAIN]].describe().round(2)"""),
 code("""fig, axes = plt.subplots(3, 1, figsize=(11, 7.5), sharex=True)
 ax = axes[0]
 ax.plot(o.index, o["yield_irrigated_t"], color="0.6", lw=1.5, ls="--", label="no water stress")
-ax.plot(o.index, o["yield_t"], color="#2a78d6", lw=2, marker="o", markersize=4, label="rainfed")
-ax.fill_between(o.index, o["yield_t"], o["yield_irrigated_t"], color="#e34948", alpha=0.12, lw=0, label="water-limited gap")
+ax.plot(o.index, o["yield_t"], color="#4f7cac", lw=2, marker="o", markersize=4, label="rainfed")
+ax.fill_between(o.index, o["yield_t"], o["yield_irrigated_t"], color="#e0282b", alpha=0.12, lw=0, label="water-limited gap")
 ax.set(ylabel="yield (t/ha)", title=f"{SITE}, sown on 20 October"); ax.legend(ncol=3)
 ax = axes[1]
-ax.bar(o.index, o[RAIN], color="#86b6ef", width=0.7, label="rain")
-ax.plot(o.index, o[ET], color="#1baf7a", lw=2, marker="o", markersize=4, label="evapotranspiration")
+ax.bar(o.index, o[RAIN], color="#9dbcdb", width=0.7, label="rain")
+ax.plot(o.index, o[ET], color="#4f9d7f", lw=2, marker="o", markersize=4, label="evapotranspiration")
 ax.set(ylabel="mm, crop period"); ax.legend(ncol=2)
 ax = axes[2]
-ax.plot(o.index, o[FLO], color="#eda100", lw=2, marker="o", markersize=4, label="flowering")
-ax.plot(o.index, o[MAT], color="#6250d6", lw=2, marker="o", markersize=4, label="maturity")
+ax.plot(o.index, o[FLO], color="#fdc02f", lw=2, marker="o", markersize=4, label="flowering")
+ax.plot(o.index, o[MAT], color="#9583c0", lw=2, marker="o", markersize=4, label="maturity")
 ax.set(ylabel="days after sowing", xlabel="year"); ax.legend(ncol=2)
 fig.tight_layout(); plt.show()"""),
 code("""fig, axes = plt.subplots(1, 2, figsize=(10, 3.8))
 ax = axes[0]
-sc = ax.scatter(o[RAIN], o["yield_t"], c=o.index, cmap="Blues", s=40, edgecolor="0.4", linewidth=0.5)
+sc = ax.scatter(o[RAIN], o["yield_t"], c=o.index, cmap="YlGnBu", s=40, edgecolor="0.4", linewidth=0.5)
 ax.set(xlabel="rain in the crop period (mm)", ylabel="rainfed yield (t/ha)", title="yield and rain")
 plt.colorbar(sc, ax=ax, label="year")
 ax = axes[1]
-ax.scatter(o[ET], o["yield_t"], s=40, color="#1baf7a", edgecolor="white")
+ax.scatter(o[ET], o["yield_t"], s=40, color="#4f9d7f", edgecolor="#111111", linewidth=0.5)
 ax.set(xlabel="evapotranspiration (mm)", ylabel="rainfed yield (t/ha)", title="yield and water use")
 fig.tight_layout(); plt.show()
 print(f"correlation yield-rain: {o['yield_t'].corr(o[RAIN]):.2f}, yield-ET: {o['yield_t'].corr(o[ET]):.2f}")"""),
@@ -283,18 +278,18 @@ W = pd.DataFrame({"year": [g[0] for g in grid], "day": [g[1].strftime("%m-%d") f
 H = W.pivot(index="year", columns="day", values="yield")"""),
 code("""fig, axes = plt.subplots(2, 1, figsize=(12, 8), gridspec_kw={"height_ratios": [2.2, 1]}, sharex=True)
 ax = axes[0]
-im = ax.imshow(H.to_numpy(), aspect="auto", cmap="YlGn", origin="lower",
+im = ax.imshow(H.to_numpy(), aspect="auto", cmap="YlGnBu", origin="lower",
                extent=(-0.5, H.shape[1] - 0.5, H.index[0] - 0.5, H.index[-1] + 0.5))
 plt.colorbar(im, ax=ax, label="rainfed yield (t/ha)", pad=0.01)
 ax.set(ylabel="year", title=f"{SITE}: yield by year and sowing date"); ax.grid(False)
 q = H.quantile([0.1, 0.25, 0.5, 0.75, 0.9]).T
 x = np.arange(len(q))
 ax = axes[1]
-ax.fill_between(x, q[0.1], q[0.9], color="#2a78d6", alpha=0.12, lw=0, label="10-90 %")
-ax.fill_between(x, q[0.25], q[0.75], color="#2a78d6", alpha=0.25, lw=0, label="25-75 %")
-ax.plot(x, q[0.5], color="#2a78d6", lw=2, label="median")
+ax.fill_between(x, q[0.1], q[0.9], color="#4f7cac", alpha=0.12, lw=0, label="10-90 %")
+ax.fill_between(x, q[0.25], q[0.75], color="#4f7cac", alpha=0.25, lw=0, label="25-75 %")
+ax.plot(x, q[0.5], color="#4f7cac", lw=2, label="median")
 best = int(np.argmax(q[0.5].to_numpy()))
-ax.axvline(best, color="#e34948", lw=1, ls="--", label=f"best median: {q.index[best]}")
+ax.axvline(best, color="#e0282b", lw=1, ls="--", label=f"best median: {q.index[best]}")
 ax.set(ylabel="yield (t/ha)", xlabel="sowing date (month-day)"); ax.legend(ncol=4, loc="lower center")
 ax.set_xticks(x[::3], q.index[::3], rotation=45)
 fig.tight_layout(); plt.show()
@@ -303,7 +298,7 @@ code("""# risk: probability of a rainfed yield below a threshold, by sowing date
 thr = float(np.nanpercentile(W["yield"], 20))
 risk = (H < thr).mean()
 fig, ax = plt.subplots(figsize=(12, 2.8))
-ax.bar(np.arange(len(risk)), risk * 100, color="#e34948", width=0.7)
+ax.bar(np.arange(len(risk)), risk * 100, color="#e0282b", width=0.7)
 ax.set_xticks(np.arange(len(risk))[::3], risk.index[::3], rotation=45)
 ax.set(ylabel="% of years", title=f"probability of a yield below {thr:.1f} t/ha (20th percentile of all seasons)")
 fig.tight_layout(); plt.show()"""),
@@ -320,10 +315,11 @@ fig, axes = plt.subplots(1, 3, figsize=(13, 3.8))
 names = list(variants)
 for ax, col, lab in zip(axes, ("flowering", "maturity", "yield"), ("flowering (DAS)", "maturity (DAS)", "yield (t/ha)")):
     data = [V.loc[V["variant"] == n, col].dropna().to_numpy() for n in names]
-    bp = ax.boxplot(data, tick_labels=names, widths=0.55, patch_artist=True,
-                    medianprops=dict(color="white", lw=2), flierprops=dict(markersize=3))
+    bp = ax.boxplot(data, widths=0.55, patch_artist=True,
+                    medianprops=dict(color=INK, lw=1.4), flierprops=dict(markersize=3))
+    ax.set_xticks(range(1, len(names) + 1), names)
     for patch, colr in zip(bp["boxes"], SERIES):
-        patch.set(facecolor=colr, edgecolor=colr)
+        patch.set(facecolor=colr)
     ax.set(ylabel=lab, title=f"{lab.split(' (')[0]}, 1990-2024"); ax.tick_params(axis="x", labelrotation=30)
 fig.tight_layout(); plt.show()
 V.groupby("variant", sort=False)[["flowering", "maturity", "yield"]].agg(["mean", "std"]).round(2)"""),
@@ -341,8 +337,8 @@ for ax, (p, lab) in zip(axes, SENS):
     for v in xs:
         r = emu.predict(weather, lat=LAT, elev=ELEV, soil=soil, sowing=dates, cultivar={{**cult, p: v}}).outputs[YLD] * TO_T
         med.append(r.median()); q1.append(r.quantile(0.25)); q3.append(r.quantile(0.75))
-    ax.fill_between(xs, q1, q3, color="#2a78d6", alpha=0.2, lw=0)
-    ax.plot(xs, med, color="#2a78d6", lw=2)
+    ax.fill_between(xs, q1, q3, color="#4f7cac", alpha=0.2, lw=0)
+    ax.plot(xs, med, color="#4f7cac", lw=2)
     ax.axvline(cult[p], color="0.5", lw=1, ls="--")
     ax.set(title=p, xlabel=lab); ax.xaxis.label.set_size(7)
 axes[0].set_ylabel("rainfed yield (t/ha)")
@@ -357,12 +353,12 @@ the training seasons without water limitation). The difference is the water-limi
 code("""gap = (o["yield_irrigated_t"] - o["yield_t"]).clip(lower=0)
 fig, axes = plt.subplots(1, 2, figsize=(10, 3.6))
 ax = axes[0]
-ax.scatter(o[RAIN], gap, s=40, color="#e34948", edgecolor="white")
+ax.scatter(o[RAIN], gap, s=40, color="#e0282b", edgecolor="#111111", linewidth=0.5)
 ax.set(xlabel="rain in the crop period (mm)", ylabel="yield gap (t/ha)", title="water-limited yield gap")
 ax = axes[1]
 srt = np.sort(o["yield_t"]); srt_i = np.sort(o["yield_irrigated_t"])
 p = np.arange(1, len(srt) + 1) / len(srt)
-ax.step(srt, p, where="post", color="#2a78d6", lw=2, label="rainfed")
+ax.step(srt, p, where="post", color="#4f7cac", lw=2, label="rainfed")
 ax.step(srt_i, p, where="post", color="0.5", lw=2, ls="--", label="no water stress")
 ax.set(xlabel="yield (t/ha)", ylabel="cumulative probability", title="yield distribution, 1990-2024"); ax.legend()
 fig.tight_layout(); plt.show()
@@ -385,7 +381,7 @@ for pop in POPS:
 PP = pd.concat(rows)
 fig, axes = plt.subplots(1, 2, figsize=(11, 3.8))
 for ax, col, lab in zip(axes, ("yield", "biomass"), ("yield (t/ha)", "biomass (t/ha)")):
-    for irrigated, name, colr in ((False, "rainfed", "#2a78d6"), (True, "no water stress", "0.5")):
+    for irrigated, name, colr in ((False, "rainfed", "#4f7cac"), (True, "no water stress", "0.5")):
         q = PP[PP["irrigated"] == irrigated].groupby("population")[col].quantile([0.25, 0.5, 0.75]).unstack()
         ax.fill_between(q.index, q[0.25], q[0.75], color=colr, alpha=0.2, lw=0)
         ax.plot(q.index, q[0.5], color=colr, lw=2, marker="o", markersize=4, label=name)
@@ -418,12 +414,12 @@ lim = np.nanmax(np.abs(G.to_numpy()))
 im = ax.imshow(G.to_numpy(float), cmap="RdBu", vmin=-lim, vmax=lim, origin="lower", aspect="auto")
 for i, dt in enumerate(DTS):
     for j, co2 in enumerate(CO2S):
-        ax.text(j, i, f"{G.loc[dt, co2]:+.0f}", ha="center", va="center", fontsize=8)
+        ax.text(j, i, f"{G.loc[dt, co2]:+.0f}", ha="center", va="center", fontsize=9.5, color="white" if abs(G.loc[dt, co2]) > 0.65 * lim else INK)
 ax.set_xticks(range(len(CO2S)), CO2S); ax.set_yticks(range(len(DTS)), [f"+{d}" for d in DTS])
 ax.set(xlabel="CO₂ (ppm)", ylabel="warming (°C)", title="change of mean rainfed yield (%)"); ax.grid(False)
 plt.colorbar(im, ax=ax, label="%")
 ax = axes[1]
-ax.plot(RF, rf, color="#2a78d6", lw=2, marker="o")
+ax.plot(RF, rf, color="#4f7cac", lw=2, marker="o")
 ax.axhline(0, color="0.5", lw=1)
 ax.set(xlabel="rain factor", ylabel="change of mean yield (%)", title="rain (CO₂ and temperature as observed)")
 fig.tight_layout(); plt.show()"""),
@@ -465,15 +461,18 @@ specs = [("median_yield", "YlGn", "median yield at the best date (t/ha)"),
          ("best_day", "viridis", "best sowing date (days after 15 Sep)"),
          ("cv", "OrRd", "coefficient of variation at the best date")]
 for ax, (col, cmap, title) in zip(axes, specs):
-    sc = ax.scatter(M["lon"], M["lat"], c=M[col], cmap=cmap, s=260, marker="s", edgecolor="white", linewidth=1)
+    sc = ax.scatter(M["lon"], M["lat"], c=M[col], cmap=cmap, s=260, marker="s", edgecolor="#111111", linewidth=0.5)
     bad = M[M["out"] > 0]
-    ax.scatter(bad["lon"], bad["lat"], s=260, marker="s", facecolor="none", edgecolor="#e34948", linewidth=1.5)
+    ax.scatter(bad["lon"], bad["lat"], s=260, marker="s", facecolor="none", edgecolor="#e0282b", linewidth=1.5)
     ax.scatter([LON], [LAT], marker="*", s=120, color="k")
     plt.colorbar(sc, ax=ax, shrink=0.85)
     ax.set(title=title, xlabel="longitude", ylabel="latitude", aspect="equal")
 fig.suptitle("regional analysis, typical cultivar of each latitude, rainfed, 2000-2024 (star: Londrina; red edge: inputs out of domain)", y=1.0)
 fig.tight_layout(); plt.show()"""),
-md("## 10. Speed"),
+md("""## 10. Speed
+
+Times depend on the computer. The ones below were measured on a two-core laptop (Intel Core i5-7360U)
+with other programs running; earlier runs of this notebook gave about 0.1 ms per season for the network."""),
 code("""X = sw.inputs
 big = pd.concat([X] * 100, ignore_index=True)
 t0 = time.time(); emu.predict_inputs(big); t_net = time.time() - t0
