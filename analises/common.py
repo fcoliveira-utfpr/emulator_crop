@@ -60,7 +60,9 @@ def r2(y, p):
 
 
 def save(fig, name):
-    fig.savefig(FIG / f"{name}.png")
+    """Quick check of an analysis; the figures of the paper are drawn by 09_figures.py."""
+    (FIG / "check").mkdir(exist_ok=True)
+    fig.savefig(FIG / "check" / f"{name}.png")
     plt.close(fig)
     print("figure:", name)
 
