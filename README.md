@@ -5,11 +5,32 @@
 [![Downloads](https://img.shields.io/pepy/dt/cropemu?label=downloads)](https://pepy.tech/projects/cropemu)
 [![Downloads/month](https://img.shields.io/pypi/dm/cropemu?label=downloads%2Fmonth)](https://pypistats.org/packages/cropemu)
 [![License: MIT](https://img.shields.io/pypi/l/cropemu)](https://opensource.org/licenses/MIT)
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25735842.svg)](https://doi.org/10.5281/zenodo.25735842)
 
 Fast, validated emulators of process-based crop models: neural networks trained on ~118,000
 seasons simulated with the official **DSSAT CROPGRO-Soybean** and **FAO AquaCrop 7.3** executables at
 ~2,000 points of the world's soybean area. They predict a whole season (phenology, yield, biomass,
 water balance) in a fraction of a millisecond, anywhere on the globe, without installing the crop models.
+
+## How to cite
+
+If you use the emulators, the library, the web app or the code in this repository, please cite:
+
+> Oliveira, F. C. de (2026). *fcoliveira-utfpr/emulator_crop: v1.0* [Computer software]. Zenodo. https://doi.org/10.5281/zenodo.25735842
+
+```bibtex
+@software{oliveira2026emulatorcrop,
+  author    = {Oliveira, Fabr{\'i}cio Correia de},
+  title     = {fcoliveira-utfpr/emulator\_crop: v1.0},
+  year      = {2026},
+  publisher = {Zenodo},
+  version   = {v1.0},
+  doi       = {10.5281/zenodo.25735842},
+  url       = {https://doi.org/10.5281/zenodo.25735842}
+}
+```
+
+## Installation
 
 ```bash
 pip install "cropemu[soil]"
